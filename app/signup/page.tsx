@@ -1,0 +1,334 @@
+
+"use client";
+
+import { ChangeEvent, FormEvent, useState } from "react";
+import { useRouter } from "next/navigation";
+
+type SignupForm = {
+    fullName: string;
+    email: string;
+    phone: string;
+    gymName: string;
+    password: string;
+};
+
+const fields: {
+    name: keyof SignupForm;
+    label: string;
+    placeholder: string;
+    type: string;
+}[] = [
+    {
+        name: "fullName",
+        label: "Full name",
+        placeholder: "Enter your full name",
+        type: "text",
+    },
+    {
+        name: "email",
+        label: "Email address",
+        placeholder: "you@example.com",
+        type: "email",
+    },
+    {
+        name: "phone",
+        label: "Phone number",
+        placeholder: "+92 300 1234567",
+        type: "tel",
+    },
+    {
+        name: "gymName",
+        label: "Gym name",
+        placeholder: "Enter your gym name",
+        type: "text",
+    },
+];
+
+export default function SignupPage() {
+    const router = useRouter();
+    const [form, setForm] = useState<SignupForm>({
+        fullName: "",
+        email: "",
+        phone: "",
+        gymName: "",
+        password: "",
+    });
+
+    const [loading, setLoading] = useState(false);
+    const [feedback, setFeedback] = useState("");
+    const [hasError, setHasError] = useState(false);
+
+    const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
+        setForm({ ...form, [e.currentTarget.name]: e.currentTarget.value });
+    };
+
+    const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
+        e.preventDefault();
+        setLoading(true);
+        setFeedback("");
+
+        try {
+            const response = await fetch("/api/signup", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(form),
+            });
+            const result: { message?: string } = await response.json();
+
+            if (!response.ok) {
+                throw new Error(result.message ?? "Unable to create your account.");
+            }
+
+            setHasError(false);
+            router.replace("/dashboard");
+            router.refresh();
+        } catch (error) {
+            setHasError(true);
+            setFeedback(
+                error instanceof Error
+                    ? error.message
+                    : "Unable to create your account. Please try again."
+            );
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    return (
+        <main className="min-h-screen bg-[#F7F7F2] text-[#181D25]">
+            <div className="grid min-h-screen lg:grid-cols-2">
+
+                {/* LEFT: PRODUCT SHOWCASE */}
+                <section className="relative flex flex-col justify-between overflow-hidden px-8 py-9 sm:px-12 lg:px-16 lg:py-12">
+
+                    <div className="flex items-center gap-3">
+                        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#343D4C] text-sm font-bold text-white">
+                            F
+                        </div>
+                        <span className="text-lg font-semibold tracking-tight">
+                            Forme
+                        </span>
+                    </div>
+
+                    <div className="mx-auto my-16 w-full max-w-xl lg:my-0 lg:py-16">
+                        <p className="mb-5 text-xs font-semibold uppercase tracking-[0.22em] text-[#737B87]">
+                            Management, made simple
+                        </p>
+
+                        <h1 className="max-w-lg text-4xl font-semibold leading-[1.12] tracking-[-0.045em] sm:text-5xl xl:text-6xl">
+                            Run your gym.
+                            <br />
+                            <span className="text-[#7B8491]">
+                                Not the paperwork.
+                            </span>
+                        </h1>
+
+                        <p className="mt-6 max-w-md text-base leading-7 text-[#737B87]">
+                            One place to manage memberships, track payments,
+                            organize your team, and keep your business moving.
+                        </p>
+
+                        {/* PRODUCT PREVIEW */}
+                        <div className="mt-12 overflow-hidden rounded-2xl border border-[#E5E6E1] bg-white shadow-[0_18px_55px_rgba(24,29,37,0.07)]">
+
+                            {/* Preview header */}
+                            <div className="flex items-center justify-between border-b border-[#ECEDE9] px-5 py-4">
+                                <div className="flex items-center gap-2">
+                                    <div className="h-2.5 w-2.5 rounded-full bg-[#343D4C]" />
+                                    <span className="text-sm font-semibold">Overview</span>
+                                </div>
+                                <span className="text-xs text-[#9299A2]">
+                                    Dashboard preview
+                                </span>
+                            </div>
+
+                            <div className="p-5 sm:p-6">
+                                <div className="flex items-center justify-between">
+                                    <div>
+                                        <p className="text-xs text-[#9299A2]">
+                                            Welcome back
+                                        </p>
+                                        <h2 className="mt-1 text-xl font-semibold tracking-tight">
+                                            Your gym at a glance
+                                        </h2>
+                                    </div>
+                                    <div className="rounded-lg bg-[#F2F3F0] px-3 py-2 text-xs text-[#555E6B]">
+                                        This month
+                                    </div>
+                                </div>
+
+                                {/* Metrics */}
+                                <div className="mt-7 grid grid-cols-2 gap-3">
+                                    {[
+                                        { label: "Total members", value: "1,248" },
+                                        { label: "Active memberships", value: "986" },
+                                        { label: "Monthly revenue", value: "Rs. 4.8L" },
+                                        { label: "Pending payments", value: "32" },
+                                    ].map((item) => (
+                                        <div
+                                            key={item.label}
+                                            className="rounded-xl border border-[#ECEDE9] p-4"
+                                        >
+                                            <p className="text-xs text-[#9299A2]">
+                                                {item.label}
+                                            </p>
+                                            <p className="mt-2 text-2xl font-semibold tracking-tight">
+                                                {item.value}
+                                            </p>
+                                        </div>
+                                    ))}
+                                </div>
+
+                                {/* Activity section */}
+                                <div className="mt-5 rounded-xl border border-[#ECEDE9] p-4">
+                                    <div className="flex items-center justify-between">
+                                        <p className="text-sm font-semibold">
+                                            Recent activity
+                                        </p>
+                                        <span className="text-xs text-[#9299A2]">
+                                            Sample data
+                                        </span>
+                                    </div>
+
+                                    {[
+                                        ["New membership", "Today"],
+                                        ["Payment received", "Today"],
+                                        ["Membership renewed", "Yesterday"],
+                                    ].map(([title, time]) => (
+                                        <div
+                                            key={title}
+                                            className="flex items-center justify-between border-b border-[#F0F0ED] py-3 last:border-0 last:pb-0"
+                                        >
+                                            <div className="flex items-center gap-3">
+                                                <div className="h-2 w-2 rounded-full bg-[#687889]" />
+                                                <span className="text-sm text-[#454D58]">
+                                                    {title}
+                                                </span>
+                                            </div>
+                                            <span className="text-xs text-[#9299A2]">
+                                                {time}
+                                            </span>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="mt-7 flex flex-wrap gap-x-7 gap-y-3 text-xs font-medium text-[#737B87]">
+                            <span>Membership management</span>
+                            <span>Payment tracking</span>
+                            <span>Member records</span>
+                        </div>
+                    </div>
+
+                    <p className="text-xs text-[#9299A2]">
+                        © 2026 Forme. All rights reserved.
+                    </p>
+                </section>
+
+                {/* RIGHT: SIGNUP FORM */}
+                <section className="flex items-center justify-center border-t border-[#E8E9E4] bg-white px-6 py-14 sm:px-12 lg:border-l lg:border-t-0 lg:px-16">
+                    <div className="w-full max-w-md">
+
+                        <div className="mb-10">
+                            <p className="mb-4 text-xs font-semibold uppercase tracking-[0.2em] text-[#7B8491]">
+                                Get started
+                            </p>
+
+                            <h2 className="text-3xl font-semibold tracking-[-0.04em] sm:text-4xl">
+                                Create your account
+                            </h2>
+
+                            <p className="mt-3 text-sm leading-6 text-[#858D97]">
+                                Set up your gym workspace and start managing
+                                your business in one place.
+                            </p>
+                        </div>
+
+                        <form onSubmit={handleSubmit} className="space-y-5">
+
+                            {fields.map((field) => (
+                                <div key={field.name}>
+                                    <label
+                                        htmlFor={field.name}
+                                        className="mb-2 block text-sm font-medium text-[#343D4C]"
+                                    >
+                                        {field.label}
+                                    </label>
+
+                                    <input
+                                        id={field.name}
+                                        name={field.name}
+                                        type={field.type}
+                                        value={form[field.name]}
+                                        onChange={handleChange}
+                                        placeholder={field.placeholder}
+                                        required
+                                        className="h-[52px] w-full rounded-xl border border-[#E4E6E2] bg-[#FCFCFA] px-4 text-sm text-[#181D25] outline-none transition-all duration-200 placeholder:text-[#A5ABB2] hover:border-[#B8BEC5] focus:border-[#343D4C] focus:bg-white focus:ring-4 focus:ring-[#343D4C]/[0.06]"
+                                    />
+                                </div>
+                            ))}
+
+                            <div>
+                                <label
+                                    htmlFor="password"
+                                    className="mb-2 block text-sm font-medium text-[#343D4C]"
+                                >
+                                    Password
+                                </label>
+                                <input
+                                    id="password"
+                                    name="password"
+                                    type="password"
+                                    autoComplete="new-password"
+                                    minLength={8}
+                                    maxLength={128}
+                                    value={form.password}
+                                    onChange={handleChange}
+                                    required
+                                    className="h-[52px] w-full rounded-xl border border-[#E4E6E2] bg-[#FCFCFA] px-4 text-sm text-[#181D25] outline-none transition-all duration-200 placeholder:text-[#A5ABB2] hover:border-[#B8BEC5] focus:border-[#343D4C] focus:bg-white focus:ring-4 focus:ring-[#343D4C]/[0.06]"
+                                />
+                                <p className="mt-2 text-xs text-[#858D97]">
+                                    Use at least 8 characters.
+                                </p>
+                            </div>
+
+                            <button
+                                type="submit"
+                                disabled={loading}
+                                className="mt-3 flex h-[54px] w-full items-center justify-center gap-2 rounded-xl bg-[#343D4C] text-sm font-semibold text-white transition-colors duration-200 hover:bg-[#252D3A] disabled:cursor-not-allowed disabled:opacity-60"
+                            >
+                                {loading ? "Creating account..." : "Create account"}
+                                {!loading && <span aria-hidden="true">→</span>}
+                            </button>
+                        </form>
+
+                        {feedback && (
+                            <p
+                                role={hasError ? "alert" : "status"}
+                                className={`mt-4 text-sm ${hasError ? "text-red-600" : "text-green-700"}`}
+                            >
+                                {feedback}
+                            </p>
+                        )}
+
+                        <p className="mt-7 text-center text-sm text-[#858D97]">
+                            Already have an account?{" "}
+                            <a
+                                href="/login"
+                                className="font-semibold text-[#343D4C] underline-offset-4 hover:underline"
+                            >
+                                Sign in
+                            </a>
+                        </p>
+
+                        <p className="mt-12 text-center text-xs leading-5 text-[#A0A6AD]">
+                            By creating an account, you agree to our Terms
+                            of Service and Privacy Policy.
+                        </p>
+                    </div>
+                </section>
+            </div>
+        </main>
+    );
+}

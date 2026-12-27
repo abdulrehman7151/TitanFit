@@ -1,0 +1,177 @@
+import { GymPlan, MemberFeeStatus } from "@/app/generated/prisma/client";
+import { NextResponse } from "next/server";
+import { getAuthenticatedUser } from "@/lib/auth";
+import prisma from "@/lib/prisma";
+
+function parseGymPlan(value: unknown): GymPlan | null {
+  switch (value) {
+    case GymPlan.MONTHLY:
+      return GymPlan.MONTHLY;
+    case GymPlan.QUARTERLY:
+      return GymPlan.QUARTERLY;
+    case GymPlan.HALF_YEARLY:
+      return GymPlan.HALF_YEARLY;
+    case GymPlan.YEARLY:
+      return GymPlan.YEARLY;
+    default:
+      return null;
+  }
+}
+
+function parseFeeStatus(value: unknown): MemberFeeStatus | null {
+  switch (value) {
+    case MemberFeeStatus.PAID:
+      return MemberFeeStatus.PAID;
+    case MemberFeeStatus.UNPAID:
+      return MemberFeeStatus.UNPAID;
+    default:
+      return null;
+  }
+}
+
+export async function POST(request: Request) {
+  const user = await getAuthenticatedUser();
+  if (!user) {
+    return NextResponse.json(
+      { message: "Authentication required." },
+      { status: 401 }
+    );
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json(
+      { message: "Please submit valid form data." },
+      { status: 400 }
+    );
+  }
+
+  if (typeof body !== "object" || body === null) {
+    return NextResponse.json(
+      { message: "Please complete all registration fields." },
+      { status: 400 }
+    );
+  }
+
+  const input = body as Record<string, unknown>;
+  const gymPlan = parseGymPlan(input.gymPlan ?? GymPlan.MONTHLY);
+  const phoneNumber =
+    typeof input.phoneNumber === "string" ? input.phoneNumber.trim() : "";
+  const phoneDigits = phoneNumber.replace(/\D/g, "");
+
+  if (
+    typeof input.name !== "string" ||
+    input.name.trim().length === 0 ||
+    input.name.trim().length > 120 ||
+    typeof input.fatherName !== "string" ||
+    input.fatherName.trim().length === 0 ||
+    input.fatherName.trim().length > 120 ||
+    phoneNumber.length > 32 ||
+    !/^[+()\d\s-]+$/.test(phoneNumber) ||
+    phoneDigits.length < 7 ||
+    phoneDigits.length > 15 ||
+    !gymPlan
+  ) {
+    return NextResponse.json(
+      { message: "Enter valid member details and choose a gym plan." },
+      { status: 400 }
+    );
+  }
+
+  try {
+    const member = await prisma.gymMember.create({
+      data: {
+        gymOwnerId: user.id,
+        name: input.name.trim(),
+        fatherName: input.fatherName.trim(),
+        phoneNumber,
+        gymPlan,
+      },
+      select: { id: true },
+    });
+
+    return NextResponse.json(
+      { id: member.id, message: "Member registered successfully." },
+      { status: 201 }
+    );
+  } catch (error) {
+    console.error("Unable to register gym member:", error);
+    return NextResponse.json(
+      { message: "Unable to register this member. Please try again." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function PATCH(request: Request) {
+  const user = await getAuthenticatedUser();
+  if (!user) {
+    return NextResponse.json(
+      { message: "Authentication required." },
+      { status: 401 }
+    );
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json(
+      { message: "Please submit valid update data." },
+      { status: 400 }
+    );
+  }
+
+  if (typeof body !== "object" || body === null) {
+    return NextResponse.json(
+      { message: "A member and fee status are required." },
+      { status: 400 }
+    );
+  }
+
+  const input = body as Record<string, unknown>;
+  const feeStatus = parseFeeStatus(input.feeStatus);
+  if (
+    typeof input.id !== "string" ||
+    input.id.length === 0 ||
+    input.id.length > 191 ||
+    !feeStatus
+  ) {
+    return NextResponse.json(
+      { message: "Choose a valid member and fee status." },
+      { status: 400 }
+    );
+  }
+
+  try {
+    const lastPaidAt =
+      feeStatus === MemberFeeStatus.PAID ? new Date() : undefined;
+    const result = await prisma.gymMember.updateMany({
+      where: { id: input.id, gymOwnerId: user.id },
+      data: {
+        feeStatus,
+        ...(lastPaidAt ? { lastPaidAt } : {}),
+      },
+    });
+
+    if (result.count === 0) {
+      return NextResponse.json(
+        { message: "Member not found." },
+        { status: 404 }
+      );
+    }
+
+    return NextResponse.json({
+      message: "Fee status updated.",
+      lastPaidAt: lastPaidAt?.toISOString(),
+    });
+  } catch (error) {
+    console.error("Unable to update member fee status:", error);
+    return NextResponse.json(
+      { message: "Unable to update this fee status. Please try again." },
+      { status: 500 }
+    );
+  }
+}

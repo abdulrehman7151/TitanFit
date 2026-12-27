@@ -1,6 +1,57 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import {
+  MemberFeeStatus,
+  Prisma,
+} from "@/app/generated/prisma/client";
 import { getAuthenticatedUser } from "@/lib/auth";
+import prisma from "@/lib/prisma";
+
+function monthStartUtc(year: number, month: number) {
+  return new Date(Date.UTC(year, month, 1));
+}
+
+function amountToMinorUnits(amount: Prisma.Decimal | null | undefined) {
+  return amount ? Math.round(amount.mul(100).toNumber()) : 0;
+}
+
+function formatCurrency(minorUnits: number) {
+  return `Rs. ${(minorUnits / 100).toLocaleString("en-PK", {
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+function formatRelativeTime(date: Date, now: Date) {
+  const minutes = Math.floor(
+    Math.max(0, now.getTime() - date.getTime()) / 60_000
+  );
+
+  if (minutes < 1) {
+    return "Just now";
+  }
+  if (minutes < 60) {
+    return `${minutes} min ago`;
+  }
+
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) {
+    return `${hours} hr ago`;
+  }
+
+  const days = Math.floor(hours / 24);
+  if (days === 1) {
+    return "Yesterday";
+  }
+  if (days < 7) {
+    return `${days} days ago`;
+  }
+
+  return date.toLocaleDateString("en-PK", {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  });
+}
 
 export default function DashboardPage() {
   return (
@@ -25,73 +76,198 @@ async function DashboardContent() {
     redirect("/login");
   }
 
+  const now = new Date();
+  const year = now.getUTCFullYear();
+  const currentMonth = now.getUTCMonth();
+  const currentMonthStart = monthStartUtc(year, currentMonth);
+  const nextMonthStart = monthStartUtc(year, currentMonth + 1);
+  const sixMonthsStart = monthStartUtc(year, currentMonth - 5);
+  const yearStart = monthStartUtc(year, 0);
+
+  const [
+    newJoiningCount,
+    totalMemberCount,
+    paidMemberCount,
+    unpaidMemberCount,
+    yearRevenueAggregate,
+    paymentsForChart,
+    recentPayments,
+    recentMembers,
+  ] = await Promise.all([
+    prisma.gymMember.count({
+      where: {
+        gymOwnerId: user.id,
+        createdAt: { gte: currentMonthStart, lt: nextMonthStart },
+      },
+    }),
+    prisma.gymMember.count({ where: { gymOwnerId: user.id } }),
+    prisma.gymMember.count({
+      where: { gymOwnerId: user.id, feeStatus: MemberFeeStatus.PAID },
+    }),
+    prisma.gymMember.count({
+      where: { gymOwnerId: user.id, feeStatus: MemberFeeStatus.UNPAID },
+    }),
+    prisma.gymPayment.aggregate({
+      where: {
+        paidAt: { gte: yearStart, lt: nextMonthStart },
+        gymMember: { is: { gymOwnerId: user.id } },
+      },
+      _sum: { amount: true },
+    }),
+    prisma.gymPayment.findMany({
+      where: {
+        paidAt: { gte: sixMonthsStart, lt: nextMonthStart },
+        gymMember: { is: { gymOwnerId: user.id } },
+      },
+      select: { amount: true, paidAt: true },
+    }),
+    prisma.gymPayment.findMany({
+      where: { gymMember: { is: { gymOwnerId: user.id } } },
+      orderBy: { paidAt: "desc" },
+      take: 5,
+      select: {
+        id: true,
+        amount: true,
+        paidAt: true,
+        gymMember: { select: { name: true } },
+      },
+    }),
+    prisma.gymMember.findMany({
+      where: { gymOwnerId: user.id },
+      orderBy: { createdAt: "desc" },
+      take: 5,
+      select: { id: true, name: true, createdAt: true },
+    }),
+  ]);
+
+  const paymentsByMonth = new Map<number, number>();
+  for (const payment of paymentsForChart) {
+    const monthKey =
+      payment.paidAt.getUTCFullYear() * 12 + payment.paidAt.getUTCMonth();
+    paymentsByMonth.set(
+      monthKey,
+      (paymentsByMonth.get(monthKey) ?? 0) +
+        amountToMinorUnits(payment.amount)
+    );
+  }
+
+  const currentMonthKey = year * 12 + currentMonth;
+  const currentMonthRevenue = paymentsByMonth.get(currentMonthKey) ?? 0;
+  const lastMonthRevenue = paymentsByMonth.get(currentMonthKey - 1) ?? 0;
+  const monthlyRevenueData = Array.from({ length: 6 }, (_, index) => {
+    const date = monthStartUtc(year, currentMonth - 5 + index);
+    const monthKey = date.getUTCFullYear() * 12 + date.getUTCMonth();
+    return {
+      date,
+      amount: paymentsByMonth.get(monthKey) ?? 0,
+    };
+  });
+  const lastSixMonthsRevenue = monthlyRevenueData.reduce(
+    (total, month) => total + month.amount,
+    0
+  );
+  const maxMonthlyRevenue = Math.max(
+    0,
+    ...monthlyRevenueData.map((month) => month.amount)
+  );
+  const monthlyRevenue = monthlyRevenueData.map((month) => ({
+    month: month.date.toLocaleDateString("en-PK", {
+      month: "short",
+      timeZone: "UTC",
+    }),
+    amount: formatCurrency(month.amount),
+    height:
+      month.amount === 0 || maxMonthlyRevenue === 0
+        ? 0
+        : Math.max(8, (month.amount / maxMonthlyRevenue) * 100),
+  }));
+  const yearRevenue = amountToMinorUnits(yearRevenueAggregate._sum.amount);
+  const monthlyChange =
+    lastMonthRevenue === 0
+      ? currentMonthRevenue === 0
+        ? "No payments last month"
+        : "New revenue this month"
+      : `${currentMonthRevenue >= lastMonthRevenue ? "+" : ""}${(
+          ((currentMonthRevenue - lastMonthRevenue) / lastMonthRevenue) *
+          100
+        ).toFixed(1)}% vs last month`;
+
   const metrics = [
     {
       label: "New joinings this month",
-      value: "86",
-      note: "12.5% more than last month",
+      value: newJoiningCount.toLocaleString("en-PK"),
+      note: "Registrations this calendar month",
       symbol: "+",
       color: "bg-[#EAF4EF] text-[#37795A]",
     },
     {
       label: "Total members",
-      value: "1,248",
-      note: "986 currently active",
+      value: totalMemberCount.toLocaleString("en-PK"),
+      note: "All registered members",
       symbol: "#",
       color: "bg-[#EEF1F7] text-[#485C7B]",
     },
     {
       label: "Paid members",
-      value: "986",
-      note: "Fees recorded this month",
+      value: paidMemberCount.toLocaleString("en-PK"),
+      note: "Currently marked paid",
       symbol: "$",
       color: "bg-[#F2EFFA] text-[#7158A6]",
     },
     {
       label: "Unpaid members",
-      value: "32",
-      note: "Members with outstanding fees",
+      value: unpaidMemberCount.toLocaleString("en-PK"),
+      note: "Currently awaiting payment",
       symbol: "!",
       color: "bg-[#FBF1E8] text-[#B16C36]",
     },
   ];
 
   const revenue = [
-    { label: "This month", value: "Rs. 4.8L", change: "+9.2%" },
-    { label: "Last month", value: "Rs. 4.4L", change: "Previous month" },
-    { label: "Last 6 months", value: "Rs. 25.7L", change: "Jul – Dec" },
-    { label: "This year", value: "Rs. 49.2L", change: "Jan – Dec" },
-  ];
-
-  const monthlyRevenue = [
-    { month: "Jul", amount: "4.0L", height: 58 },
-    { month: "Aug", amount: "4.2L", height: 66 },
-    { month: "Sep", amount: "4.3L", height: 70 },
-    { month: "Oct", amount: "4.0L", height: 58 },
-    { month: "Nov", amount: "4.4L", height: 76 },
-    { month: "Dec", amount: "4.8L", height: 94 },
+    {
+      label: "This month",
+      value: formatCurrency(currentMonthRevenue),
+      change: monthlyChange,
+    },
+    {
+      label: "Last month",
+      value: formatCurrency(lastMonthRevenue),
+      change: "Previous calendar month",
+    },
+    {
+      label: "Last 6 months",
+      value: formatCurrency(lastSixMonthsRevenue),
+      change: "Current month + previous 5",
+    },
+    {
+      label: "This year",
+      value: formatCurrency(yearRevenue),
+      change: `${year} year to date`,
+    },
   ];
 
   const activity = [
-    {
-      title: "New member joined",
-      detail: "Membership started",
-      time: "12 min ago",
-      color: "bg-[#6C9A7D]",
-    },
-    {
+    ...recentPayments.map((payment) => ({
+      id: `payment-${payment.id}`,
       title: "Fee payment received",
-      detail: "Rs. 5,000",
-      time: "1 hour ago",
+      detail: `${payment.gymMember.name} · ${formatCurrency(
+        amountToMinorUnits(payment.amount)
+      )}`,
+      time: formatRelativeTime(payment.paidAt, now),
+      timestamp: payment.paidAt.getTime(),
       color: "bg-[#7789A8]",
-    },
-    {
-      title: "Payment follow-up",
-      detail: "Monthly membership fee",
-      time: "Yesterday",
-      color: "bg-[#D39B68]",
-    },
-  ];
+    })),
+    ...recentMembers.map((member) => ({
+      id: `member-${member.id}`,
+      title: "New member joined",
+      detail: member.name,
+      time: formatRelativeTime(member.createdAt, now),
+      timestamp: member.createdAt.getTime(),
+      color: "bg-[#6C9A7D]",
+    })),
+  ]
+    .sort((first, second) => second.timestamp - first.timestamp)
+    .slice(0, 5);
 
   return (
     <div className="pt-10">
@@ -107,7 +283,7 @@ async function DashboardContent() {
         </div>
         <div className="inline-flex w-fit items-center gap-2 rounded-full border border-[#E6D9B9] bg-[#FFF9E9] px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.12em] text-[#8D7138]">
           <span className="h-1.5 w-1.5 rounded-full bg-[#C19B4C]" />
-          Sample data
+          Live data
         </div>
       </div>
 
@@ -147,7 +323,7 @@ async function DashboardContent() {
                 Revenue overview
               </h2>
               <p className="mt-1 text-sm text-[#8B929B]">
-                Membership fees collected
+                Recorded payment amounts · historical paid statuses are not backfilled
               </p>
             </div>
             <span className="rounded-lg bg-[#F3F4F1] px-3 py-1.5 text-xs font-medium text-[#68717D]">
@@ -180,13 +356,13 @@ async function DashboardContent() {
 
           <div
             role="img"
-            aria-label="Sample monthly revenue from July through December, increasing to 4.8 lakh rupees in December"
+            aria-label="Recorded revenue for the last six calendar months"
             className="mt-8"
           >
             <div className="flex h-52 items-end gap-3 border-b border-[#ECEDE9] px-1 sm:gap-5">
               {monthlyRevenue.map((month) => (
                 <div
-                  key={month.month}
+                  key={`${month.month}-${month.amount}`}
                   className="flex h-full flex-1 flex-col items-center gap-2"
                 >
                   <span className="text-[10px] text-[#8B929B] sm:text-xs">
@@ -204,6 +380,11 @@ async function DashboardContent() {
                 </div>
               ))}
             </div>
+            {monthlyRevenueData.every((month) => month.amount === 0) && (
+              <p className="mt-4 text-center text-xs text-[#8B929B]">
+                No payments have been recorded in the last six months.
+              </p>
+            )}
           </div>
         </section>
 
@@ -214,54 +395,60 @@ async function DashboardContent() {
                 Recent activity
               </h2>
               <p className="mt-1 text-sm text-[#8B929B]">
-                Latest gym updates
+                Latest registrations and payments
               </p>
             </div>
             <span className="rounded-lg bg-[#F3F4F1] px-2.5 py-1.5 text-xs text-[#68717D]">
-              This month
+              Latest
             </span>
           </div>
 
-          <ul className="mt-5 divide-y divide-[#F0F0ED]">
-            {activity.map((item) => (
-              <li
-                key={item.title}
-                className="flex items-start gap-3 py-4 first:pt-1 last:pb-1"
-              >
-                <span
-                  aria-hidden="true"
-                  className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${item.color}`}
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium text-[#343D4C]">
-                    {item.title}
-                  </p>
-                  <p className="mt-1 text-xs text-[#8B929B]">{item.detail}</p>
-                </div>
-                <span className="shrink-0 text-[11px] text-[#A0A6AD]">
-                  {item.time}
-                </span>
-              </li>
-            ))}
-          </ul>
+          {activity.length === 0 ? (
+            <p className="mt-5 py-8 text-sm text-[#8B929B]">
+              No registrations or payments yet.
+            </p>
+          ) : (
+            <ul className="mt-5 divide-y divide-[#F0F0ED]">
+              {activity.map((item) => (
+                <li
+                  key={item.id}
+                  className="flex items-start gap-3 py-4 first:pt-1 last:pb-1"
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${item.color}`}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium text-[#343D4C]">
+                      {item.title}
+                    </p>
+                    <p className="mt-1 text-xs text-[#8B929B]">{item.detail}</p>
+                  </div>
+                  <span className="shrink-0 text-[11px] text-[#A0A6AD]">
+                    {item.time}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
 
           <div className="mt-6 rounded-xl bg-[#F7F7F4] p-4">
             <p className="text-xs font-medium text-[#818994]">
-              Outstanding fees
+              Unpaid members
             </p>
             <p className="mt-1 text-xl font-semibold tracking-tight">
-              Rs. 38,450
+              {unpaidMemberCount.toLocaleString("en-PK")}
             </p>
             <p className="mt-1 text-xs text-[#8B929B]">
-              Across 32 member accounts
+              Currently marked unpaid
             </p>
           </div>
         </section>
       </div>
 
       <p className="mt-6 text-center text-xs text-[#A0A6AD]">
-        Dashboard figures are hardcoded sample data and are not live account
-        totals.
+        Member counts are live. Revenue includes payments recorded when a
+        member is marked paid.
       </p>
     </div>
   );

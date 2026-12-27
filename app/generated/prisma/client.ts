@@ -51,3 +51,8 @@ export type GymSignup = Prisma.GymSignupModel
  * 
  */
 export type GymMember = Prisma.GymMemberModel
+/**
+ * Model GymPayment
+ * 
+ */
+export type GymPayment = Prisma.GymPaymentModel

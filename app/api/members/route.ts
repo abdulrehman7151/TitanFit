@@ -1,4 +1,8 @@
-import { GymPlan, MemberFeeStatus } from "@/app/generated/prisma/client";
+import {
+  GymPlan,
+  MemberFeeStatus,
+  Prisma,
+} from "@/app/generated/prisma/client";
 import { NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/auth";
 import prisma from "@/lib/prisma";
@@ -133,10 +137,12 @@ export async function PATCH(request: Request) {
 
   const input = body as Record<string, unknown>;
   const feeStatus = parseFeeStatus(input.feeStatus);
+  const memberId = typeof input.id === "string" ? input.id : "";
+  const paymentAmount =
+    typeof input.amount === "string" ? input.amount.trim() : "";
   if (
-    typeof input.id !== "string" ||
-    input.id.length === 0 ||
-    input.id.length > 191 ||
+    memberId.length === 0 ||
+    memberId.length > 191 ||
     !feeStatus
   ) {
     return NextResponse.json(
@@ -145,27 +151,74 @@ export async function PATCH(request: Request) {
     );
   }
 
+  if (
+    feeStatus === MemberFeeStatus.PAID &&
+    (!/^\d{1,10}(?:\.\d{1,2})?$/.test(paymentAmount) ||
+      Number(paymentAmount) <= 0)
+  ) {
+    return NextResponse.json(
+      { message: "Enter a valid payment amount greater than zero." },
+      { status: 400 }
+    );
+  }
+
   try {
-    const lastPaidAt =
-      feeStatus === MemberFeeStatus.PAID ? new Date() : undefined;
+    if (feeStatus === MemberFeeStatus.PAID) {
+      const lastPaidAt = new Date();
+      const updatedCount = await prisma.$transaction(async (transaction) => {
+        const updatedMember = await transaction.gymMember.updateMany({
+          where: {
+            id: memberId,
+            gymOwnerId: user.id,
+            feeStatus: MemberFeeStatus.UNPAID,
+          },
+          data: { feeStatus, lastPaidAt },
+        });
+
+        if (updatedMember.count === 0) {
+          return 0;
+        }
+
+        await transaction.gymPayment.create({
+          data: {
+            gymMemberId: memberId,
+            amount: new Prisma.Decimal(paymentAmount),
+            paidAt: lastPaidAt,
+          },
+        });
+        return updatedMember.count;
+      });
+
+      if (updatedCount === 0) {
+        return NextResponse.json(
+          {
+            message:
+              "Member not found or fee status has changed. Refresh and retry.",
+          },
+          { status: 404 }
+        );
+      }
+
+      return NextResponse.json(
+        {
+          message: "Payment recorded and fee status updated.",
+          lastPaidAt: lastPaidAt.toISOString(),
+          amount: paymentAmount,
+        }
+      );
+    }
+
     const result = await prisma.gymMember.updateMany({
-      where: { id: input.id, gymOwnerId: user.id },
-      data: {
-        feeStatus,
-        ...(lastPaidAt ? { lastPaidAt } : {}),
-      },
+      where: { id: memberId, gymOwnerId: user.id },
+      data: { feeStatus },
     });
 
     if (result.count === 0) {
-      return NextResponse.json(
-        { message: "Member not found." },
-        { status: 404 }
-      );
+      return NextResponse.json({ message: "Member not found." }, { status: 404 });
     }
 
     return NextResponse.json({
       message: "Fee status updated.",
-      lastPaidAt: lastPaidAt?.toISOString(),
     });
   } catch (error) {
     console.error("Unable to update member fee status:", error);

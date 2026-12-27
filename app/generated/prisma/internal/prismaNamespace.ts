@@ -398,7 +398,8 @@ type FieldRefInputType<Model, FieldType> = Model extends never ? never : FieldRe
 
 export const ModelName = {
   GymSignup: 'GymSignup',
-  GymMember: 'GymMember'
+  GymMember: 'GymMember',
+  GymPayment: 'GymPayment'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -414,7 +415,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "gymSignup" | "gymMember"
+    modelProps: "gymSignup" | "gymMember" | "gymPayment"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -550,6 +551,72 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    GymPayment: {
+      payload: Prisma.$GymPaymentPayload<ExtArgs>
+      fields: Prisma.GymPaymentFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.GymPaymentFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$GymPaymentPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.GymPaymentFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$GymPaymentPayload>
+        }
+        findFirst: {
+          args: Prisma.GymPaymentFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$GymPaymentPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.GymPaymentFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$GymPaymentPayload>
+        }
+        findMany: {
+          args: Prisma.GymPaymentFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$GymPaymentPayload>[]
+        }
+        create: {
+          args: Prisma.GymPaymentCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$GymPaymentPayload>
+        }
+        createMany: {
+          args: Prisma.GymPaymentCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        delete: {
+          args: Prisma.GymPaymentDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$GymPaymentPayload>
+        }
+        update: {
+          args: Prisma.GymPaymentUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$GymPaymentPayload>
+        }
+        deleteMany: {
+          args: Prisma.GymPaymentDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.GymPaymentUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        upsert: {
+          args: Prisma.GymPaymentUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$GymPaymentPayload>
+        }
+        aggregate: {
+          args: Prisma.GymPaymentAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateGymPayment>
+        }
+        groupBy: {
+          args: Prisma.GymPaymentGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.GymPaymentGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.GymPaymentCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.GymPaymentCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -617,6 +684,16 @@ export const GymMemberScalarFieldEnum = {
 export type GymMemberScalarFieldEnum = (typeof GymMemberScalarFieldEnum)[keyof typeof GymMemberScalarFieldEnum]
 
 
+export const GymPaymentScalarFieldEnum = {
+  id: 'id',
+  gymMemberId: 'gymMemberId',
+  amount: 'amount',
+  paidAt: 'paidAt'
+} as const
+
+export type GymPaymentScalarFieldEnum = (typeof GymPaymentScalarFieldEnum)[keyof typeof GymPaymentScalarFieldEnum]
+
+
 export const SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -656,6 +733,14 @@ export const GymMemberOrderByRelevanceFieldEnum = {
 export type GymMemberOrderByRelevanceFieldEnum = (typeof GymMemberOrderByRelevanceFieldEnum)[keyof typeof GymMemberOrderByRelevanceFieldEnum]
 
 
+export const GymPaymentOrderByRelevanceFieldEnum = {
+  id: 'id',
+  gymMemberId: 'gymMemberId'
+} as const
+
+export type GymPaymentOrderByRelevanceFieldEnum = (typeof GymPaymentOrderByRelevanceFieldEnum)[keyof typeof GymPaymentOrderByRelevanceFieldEnum]
+
+
 
 /**
  * Field references
@@ -687,6 +772,13 @@ export type EnumGymPlanFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaMo
  * Reference to a field of type 'MemberFeeStatus'
  */
 export type EnumMemberFeeStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'MemberFeeStatus'>
+    
+
+
+/**
+ * Reference to a field of type 'Decimal'
+ */
+export type DecimalFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Decimal'>
     
 
 
@@ -849,6 +941,7 @@ export type PrismaClientOptions = PrismaClientOptionsWithAccelerateUrl | PrismaC
 export type GlobalOmitConfig = {
   gymSignup?: Prisma.GymSignupOmit
   gymMember?: Prisma.GymMemberOmit
+  gymPayment?: Prisma.GymPaymentOmit
 }
 
 /* Types for Logging */

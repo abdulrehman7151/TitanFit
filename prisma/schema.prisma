@@ -41,6 +41,18 @@ model GymMember {
   lastPaidAt  DateTime?       @db.DateTime(3)
   createdAt   DateTime        @default(now())
   gymOwner    GymSignup       @relation(fields: [gymOwnerId], references: [id], onDelete: Cascade)
+  payments    GymPayment[]
 
   @@index([gymOwnerId, createdAt])
+}
+
+model GymPayment {
+  id          String    @id @default(cuid())
+  gymMemberId String
+  amount      Decimal   @db.Decimal(12, 2)
+  paidAt      DateTime  @default(now()) @db.DateTime(3)
+  gymMember   GymMember @relation(fields: [gymMemberId], references: [id], onDelete: Cascade)
+
+  @@index([gymMemberId, paidAt])
+  @@index([paidAt])
 }

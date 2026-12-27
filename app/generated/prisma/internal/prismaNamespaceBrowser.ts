@@ -52,7 +52,8 @@ export const AnyNull = runtime.AnyNull
 
 export const ModelName = {
   GymSignup: 'GymSignup',
-  GymMember: 'GymMember'
+  GymMember: 'GymMember',
+  GymPayment: 'GymPayment'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -99,6 +100,16 @@ export const GymMemberScalarFieldEnum = {
 export type GymMemberScalarFieldEnum = (typeof GymMemberScalarFieldEnum)[keyof typeof GymMemberScalarFieldEnum]
 
 
+export const GymPaymentScalarFieldEnum = {
+  id: 'id',
+  gymMemberId: 'gymMemberId',
+  amount: 'amount',
+  paidAt: 'paidAt'
+} as const
+
+export type GymPaymentScalarFieldEnum = (typeof GymPaymentScalarFieldEnum)[keyof typeof GymPaymentScalarFieldEnum]
+
+
 export const SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -136,4 +147,12 @@ export const GymMemberOrderByRelevanceFieldEnum = {
 } as const
 
 export type GymMemberOrderByRelevanceFieldEnum = (typeof GymMemberOrderByRelevanceFieldEnum)[keyof typeof GymMemberOrderByRelevanceFieldEnum]
+
+
+export const GymPaymentOrderByRelevanceFieldEnum = {
+  id: 'id',
+  gymMemberId: 'gymMemberId'
+} as const
+
+export type GymPaymentOrderByRelevanceFieldEnum = (typeof GymPaymentOrderByRelevanceFieldEnum)[keyof typeof GymPaymentOrderByRelevanceFieldEnum]
 

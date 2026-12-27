@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { type FormEvent, useMemo, useState } from "react";
 
 type GymPlan = "MONTHLY" | "QUARTERLY" | "HALF_YEARLY" | "YEARLY";
 type FeeStatus = "PAID" | "UNPAID";
@@ -41,6 +41,10 @@ export function MembersList({
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState("");
   const [hasError, setHasError] = useState(false);
+  const [paymentMember, setPaymentMember] = useState<MemberListItem | null>(
+    null
+  );
+  const [paymentAmount, setPaymentAmount] = useState("");
 
   const counts = useMemo(
     () => ({
@@ -62,9 +66,18 @@ export function MembersList({
     });
   }, [filter, members, search]);
 
-  async function changeFeeStatus(member: MemberListItem) {
-    const nextStatus: FeeStatus =
-      member.feeStatus === "PAID" ? "UNPAID" : "PAID";
+  function openPaymentDialog(member: MemberListItem) {
+    setPaymentMember(member);
+    setPaymentAmount("");
+    setFeedback("");
+    setHasError(false);
+  }
+
+  async function changeFeeStatus(
+    member: MemberListItem,
+    feeStatus: FeeStatus,
+    amount?: string
+  ): Promise<boolean> {
     setUpdatingId(member.id);
     setFeedback("");
 
@@ -72,7 +85,11 @@ export function MembersList({
       const response = await fetch("/api/members", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: member.id, feeStatus: nextStatus }),
+        body: JSON.stringify({
+          id: member.id,
+          feeStatus,
+          ...(amount ? { amount } : {}),
+        }),
       });
       const result: { message?: string; lastPaidAt?: string } =
         await response.json();
@@ -86,7 +103,7 @@ export function MembersList({
           item.id === member.id
             ? {
                 ...item,
-                feeStatus: nextStatus,
+                feeStatus,
                 lastPaidAt: result.lastPaidAt ?? item.lastPaidAt,
               }
             : item
@@ -94,13 +111,32 @@ export function MembersList({
       );
       setHasError(false);
       setFeedback(result.message ?? "Fee status updated.");
+      return true;
     } catch (error) {
       setHasError(true);
       setFeedback(
         error instanceof Error ? error.message : "Unable to update fee status."
       );
+      return false;
     } finally {
       setUpdatingId(null);
+    }
+  }
+
+  async function submitPayment(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!paymentMember) {
+      return;
+    }
+
+    const saved = await changeFeeStatus(
+      paymentMember,
+      "PAID",
+      paymentAmount.trim()
+    );
+    if (saved) {
+      setPaymentMember(null);
+      setPaymentAmount("");
     }
   }
 
@@ -141,7 +177,7 @@ export function MembersList({
           </label>
         </div>
 
-        {feedback && (
+        {feedback && !paymentMember && (
           <p
             role={hasError ? "alert" : "status"}
             className={`text-sm ${hasError ? "text-red-600" : "text-green-700"}`}
@@ -245,7 +281,11 @@ export function MembersList({
                     <button
                       type="button"
                       disabled={updatingId === member.id}
-                      onClick={() => changeFeeStatus(member)}
+                      onClick={() =>
+                        member.feeStatus === "PAID"
+                          ? changeFeeStatus(member, "UNPAID")
+                          : openPaymentDialog(member)
+                      }
                       className="whitespace-nowrap text-xs font-semibold text-[#52637A] underline-offset-4 hover:underline disabled:opacity-50"
                     >
                       {updatingId === member.id
@@ -259,6 +299,77 @@ export function MembersList({
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {paymentMember && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <form
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="record-payment-title"
+            onSubmit={submitPayment}
+            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"
+          >
+            <h2
+              id="record-payment-title"
+              className="text-xl font-semibold text-[#181D25]"
+            >
+              Record payment
+            </h2>
+            <p className="mt-2 text-sm text-[#737B87]">
+              Enter the amount received from {paymentMember.name}.
+            </p>
+            <label
+              htmlFor="payment-amount"
+              className="mt-5 block text-sm font-medium text-[#343D4C]"
+            >
+              Amount received (PKR)
+            </label>
+            <input
+              id="payment-amount"
+              name="amount"
+              type="number"
+              min="0.01"
+              max="9999999999.99"
+              step="0.01"
+              inputMode="decimal"
+              required
+              value={paymentAmount}
+              onChange={(event) => setPaymentAmount(event.currentTarget.value)}
+              className="mt-2 h-12 w-full rounded-xl border border-[#E2E5E1] px-4 text-sm outline-none focus:border-[#657487] focus:ring-4 focus:ring-[#657487]/10"
+            />
+            <p className="mt-2 text-xs text-[#8B929B]">
+              This payment will be included in revenue summaries.
+            </p>
+            {feedback && (
+              <p
+                role={hasError ? "alert" : "status"}
+                className={`mt-4 text-sm ${hasError ? "text-red-600" : "text-green-700"}`}
+              >
+                {feedback}
+              </p>
+            )}
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                type="button"
+                disabled={updatingId === paymentMember.id}
+                onClick={() => setPaymentMember(null)}
+                className="rounded-xl border border-[#E2E5E1] px-4 py-2.5 text-sm font-medium text-[#596371] disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={updatingId === paymentMember.id}
+                className="rounded-xl bg-[#343D4C] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+              >
+                {updatingId === paymentMember.id
+                  ? "Saving..."
+                  : "Record payment"}
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </section>

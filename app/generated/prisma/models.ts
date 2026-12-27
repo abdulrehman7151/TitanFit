@@ -10,4 +10,5 @@
  */
 export type * from './models/GymSignup'
 export type * from './models/GymMember'
+export type * from './models/GymPayment'
 export type * from './commonInputTypes'

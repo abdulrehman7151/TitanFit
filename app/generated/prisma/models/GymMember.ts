@@ -215,6 +215,7 @@ export type GymMemberWhereInput = {
   lastPaidAt?: Prisma.DateTimeNullableFilter<"GymMember"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"GymMember"> | Date | string
   gymOwner?: Prisma.XOR<Prisma.GymSignupScalarRelationFilter, Prisma.GymSignupWhereInput>
+  payments?: Prisma.GymPaymentListRelationFilter
 }
 
 export type GymMemberOrderByWithRelationInput = {
@@ -228,6 +229,7 @@ export type GymMemberOrderByWithRelationInput = {
   lastPaidAt?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   gymOwner?: Prisma.GymSignupOrderByWithRelationInput
+  payments?: Prisma.GymPaymentOrderByRelationAggregateInput
   _relevance?: Prisma.GymMemberOrderByRelevanceInput
 }
 
@@ -245,6 +247,7 @@ export type GymMemberWhereUniqueInput = Prisma.AtLeast<{
   lastPaidAt?: Prisma.DateTimeNullableFilter<"GymMember"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"GymMember"> | Date | string
   gymOwner?: Prisma.XOR<Prisma.GymSignupScalarRelationFilter, Prisma.GymSignupWhereInput>
+  payments?: Prisma.GymPaymentListRelationFilter
 }, "id">
 
 export type GymMemberOrderByWithAggregationInput = {
@@ -287,6 +290,7 @@ export type GymMemberCreateInput = {
   lastPaidAt?: Date | string | null
   createdAt?: Date | string
   gymOwner: Prisma.GymSignupCreateNestedOneWithoutMembersInput
+  payments?: Prisma.GymPaymentCreateNestedManyWithoutGymMemberInput
 }
 
 export type GymMemberUncheckedCreateInput = {
@@ -299,6 +303,7 @@ export type GymMemberUncheckedCreateInput = {
   feeStatus?: $Enums.MemberFeeStatus
   lastPaidAt?: Date | string | null
   createdAt?: Date | string
+  payments?: Prisma.GymPaymentUncheckedCreateNestedManyWithoutGymMemberInput
 }
 
 export type GymMemberUpdateInput = {
@@ -311,6 +316,7 @@ export type GymMemberUpdateInput = {
   lastPaidAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   gymOwner?: Prisma.GymSignupUpdateOneRequiredWithoutMembersNestedInput
+  payments?: Prisma.GymPaymentUpdateManyWithoutGymMemberNestedInput
 }
 
 export type GymMemberUncheckedUpdateInput = {
@@ -323,6 +329,7 @@ export type GymMemberUncheckedUpdateInput = {
   feeStatus?: Prisma.EnumMemberFeeStatusFieldUpdateOperationsInput | $Enums.MemberFeeStatus
   lastPaidAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  payments?: Prisma.GymPaymentUncheckedUpdateManyWithoutGymMemberNestedInput
 }
 
 export type GymMemberCreateManyInput = {
@@ -412,6 +419,11 @@ export type GymMemberMinOrderByAggregateInput = {
   createdAt?: Prisma.SortOrder
 }
 
+export type GymMemberScalarRelationFilter = {
+  is?: Prisma.GymMemberWhereInput
+  isNot?: Prisma.GymMemberWhereInput
+}
+
 export type GymMemberCreateNestedManyWithoutGymOwnerInput = {
   create?: Prisma.XOR<Prisma.GymMemberCreateWithoutGymOwnerInput, Prisma.GymMemberUncheckedCreateWithoutGymOwnerInput> | Prisma.GymMemberCreateWithoutGymOwnerInput[] | Prisma.GymMemberUncheckedCreateWithoutGymOwnerInput[]
   connectOrCreate?: Prisma.GymMemberCreateOrConnectWithoutGymOwnerInput | Prisma.GymMemberCreateOrConnectWithoutGymOwnerInput[]
@@ -466,6 +478,20 @@ export type NullableDateTimeFieldUpdateOperationsInput = {
   set?: Date | string | null
 }
 
+export type GymMemberCreateNestedOneWithoutPaymentsInput = {
+  create?: Prisma.XOR<Prisma.GymMemberCreateWithoutPaymentsInput, Prisma.GymMemberUncheckedCreateWithoutPaymentsInput>
+  connectOrCreate?: Prisma.GymMemberCreateOrConnectWithoutPaymentsInput
+  connect?: Prisma.GymMemberWhereUniqueInput
+}
+
+export type GymMemberUpdateOneRequiredWithoutPaymentsNestedInput = {
+  create?: Prisma.XOR<Prisma.GymMemberCreateWithoutPaymentsInput, Prisma.GymMemberUncheckedCreateWithoutPaymentsInput>
+  connectOrCreate?: Prisma.GymMemberCreateOrConnectWithoutPaymentsInput
+  upsert?: Prisma.GymMemberUpsertWithoutPaymentsInput
+  connect?: Prisma.GymMemberWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.GymMemberUpdateToOneWithWhereWithoutPaymentsInput, Prisma.GymMemberUpdateWithoutPaymentsInput>, Prisma.GymMemberUncheckedUpdateWithoutPaymentsInput>
+}
+
 export type GymMemberCreateWithoutGymOwnerInput = {
   id?: string
   name: string
@@ -475,6 +501,7 @@ export type GymMemberCreateWithoutGymOwnerInput = {
   feeStatus?: $Enums.MemberFeeStatus
   lastPaidAt?: Date | string | null
   createdAt?: Date | string
+  payments?: Prisma.GymPaymentCreateNestedManyWithoutGymMemberInput
 }
 
 export type GymMemberUncheckedCreateWithoutGymOwnerInput = {
@@ -486,6 +513,7 @@ export type GymMemberUncheckedCreateWithoutGymOwnerInput = {
   feeStatus?: $Enums.MemberFeeStatus
   lastPaidAt?: Date | string | null
   createdAt?: Date | string
+  payments?: Prisma.GymPaymentUncheckedCreateNestedManyWithoutGymMemberInput
 }
 
 export type GymMemberCreateOrConnectWithoutGymOwnerInput = {
@@ -529,6 +557,70 @@ export type GymMemberScalarWhereInput = {
   createdAt?: Prisma.DateTimeFilter<"GymMember"> | Date | string
 }
 
+export type GymMemberCreateWithoutPaymentsInput = {
+  id?: string
+  name: string
+  fatherName: string
+  phoneNumber: string
+  gymPlan?: $Enums.GymPlan
+  feeStatus?: $Enums.MemberFeeStatus
+  lastPaidAt?: Date | string | null
+  createdAt?: Date | string
+  gymOwner: Prisma.GymSignupCreateNestedOneWithoutMembersInput
+}
+
+export type GymMemberUncheckedCreateWithoutPaymentsInput = {
+  id?: string
+  gymOwnerId: string
+  name: string
+  fatherName: string
+  phoneNumber: string
+  gymPlan?: $Enums.GymPlan
+  feeStatus?: $Enums.MemberFeeStatus
+  lastPaidAt?: Date | string | null
+  createdAt?: Date | string
+}
+
+export type GymMemberCreateOrConnectWithoutPaymentsInput = {
+  where: Prisma.GymMemberWhereUniqueInput
+  create: Prisma.XOR<Prisma.GymMemberCreateWithoutPaymentsInput, Prisma.GymMemberUncheckedCreateWithoutPaymentsInput>
+}
+
+export type GymMemberUpsertWithoutPaymentsInput = {
+  update: Prisma.XOR<Prisma.GymMemberUpdateWithoutPaymentsInput, Prisma.GymMemberUncheckedUpdateWithoutPaymentsInput>
+  create: Prisma.XOR<Prisma.GymMemberCreateWithoutPaymentsInput, Prisma.GymMemberUncheckedCreateWithoutPaymentsInput>
+  where?: Prisma.GymMemberWhereInput
+}
+
+export type GymMemberUpdateToOneWithWhereWithoutPaymentsInput = {
+  where?: Prisma.GymMemberWhereInput
+  data: Prisma.XOR<Prisma.GymMemberUpdateWithoutPaymentsInput, Prisma.GymMemberUncheckedUpdateWithoutPaymentsInput>
+}
+
+export type GymMemberUpdateWithoutPaymentsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  fatherName?: Prisma.StringFieldUpdateOperationsInput | string
+  phoneNumber?: Prisma.StringFieldUpdateOperationsInput | string
+  gymPlan?: Prisma.EnumGymPlanFieldUpdateOperationsInput | $Enums.GymPlan
+  feeStatus?: Prisma.EnumMemberFeeStatusFieldUpdateOperationsInput | $Enums.MemberFeeStatus
+  lastPaidAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  gymOwner?: Prisma.GymSignupUpdateOneRequiredWithoutMembersNestedInput
+}
+
+export type GymMemberUncheckedUpdateWithoutPaymentsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  gymOwnerId?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  fatherName?: Prisma.StringFieldUpdateOperationsInput | string
+  phoneNumber?: Prisma.StringFieldUpdateOperationsInput | string
+  gymPlan?: Prisma.EnumGymPlanFieldUpdateOperationsInput | $Enums.GymPlan
+  feeStatus?: Prisma.EnumMemberFeeStatusFieldUpdateOperationsInput | $Enums.MemberFeeStatus
+  lastPaidAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+}
+
 export type GymMemberCreateManyGymOwnerInput = {
   id?: string
   name: string
@@ -549,6 +641,7 @@ export type GymMemberUpdateWithoutGymOwnerInput = {
   feeStatus?: Prisma.EnumMemberFeeStatusFieldUpdateOperationsInput | $Enums.MemberFeeStatus
   lastPaidAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  payments?: Prisma.GymPaymentUpdateManyWithoutGymMemberNestedInput
 }
 
 export type GymMemberUncheckedUpdateWithoutGymOwnerInput = {
@@ -560,6 +653,7 @@ export type GymMemberUncheckedUpdateWithoutGymOwnerInput = {
   feeStatus?: Prisma.EnumMemberFeeStatusFieldUpdateOperationsInput | $Enums.MemberFeeStatus
   lastPaidAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  payments?: Prisma.GymPaymentUncheckedUpdateManyWithoutGymMemberNestedInput
 }
 
 export type GymMemberUncheckedUpdateManyWithoutGymOwnerInput = {
@@ -574,6 +668,35 @@ export type GymMemberUncheckedUpdateManyWithoutGymOwnerInput = {
 }
 
 
+/**
+ * Count Type GymMemberCountOutputType
+ */
+
+export type GymMemberCountOutputType = {
+  payments: number
+}
+
+export type GymMemberCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  payments?: boolean | GymMemberCountOutputTypeCountPaymentsArgs
+}
+
+/**
+ * GymMemberCountOutputType without action
+ */
+export type GymMemberCountOutputTypeDefaultArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the GymMemberCountOutputType
+   */
+  select?: Prisma.GymMemberCountOutputTypeSelect<ExtArgs> | null
+}
+
+/**
+ * GymMemberCountOutputType without action
+ */
+export type GymMemberCountOutputTypeCountPaymentsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.GymPaymentWhereInput
+}
+
 
 export type GymMemberSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -586,6 +709,8 @@ export type GymMemberSelect<ExtArgs extends runtime.Types.Extensions.InternalArg
   lastPaidAt?: boolean
   createdAt?: boolean
   gymOwner?: boolean | Prisma.GymSignupDefaultArgs<ExtArgs>
+  payments?: boolean | Prisma.GymMember$paymentsArgs<ExtArgs>
+  _count?: boolean | Prisma.GymMemberCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["gymMember"]>
 
 
@@ -605,12 +730,15 @@ export type GymMemberSelectScalar = {
 export type GymMemberOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "gymOwnerId" | "name" | "fatherName" | "phoneNumber" | "gymPlan" | "feeStatus" | "lastPaidAt" | "createdAt", ExtArgs["result"]["gymMember"]>
 export type GymMemberInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   gymOwner?: boolean | Prisma.GymSignupDefaultArgs<ExtArgs>
+  payments?: boolean | Prisma.GymMember$paymentsArgs<ExtArgs>
+  _count?: boolean | Prisma.GymMemberCountOutputTypeDefaultArgs<ExtArgs>
 }
 
 export type $GymMemberPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "GymMember"
   objects: {
     gymOwner: Prisma.$GymSignupPayload<ExtArgs>
+    payments: Prisma.$GymPaymentPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -963,6 +1091,7 @@ readonly fields: GymMemberFieldRefs;
 export interface Prisma__GymMemberClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
   gymOwner<T extends Prisma.GymSignupDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.GymSignupDefaultArgs<ExtArgs>>): Prisma.Prisma__GymSignupClient<runtime.Types.Result.GetResult<Prisma.$GymSignupPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+  payments<T extends Prisma.GymMember$paymentsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.GymMember$paymentsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$GymPaymentPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -1346,6 +1475,30 @@ export type GymMemberDeleteManyArgs<ExtArgs extends runtime.Types.Extensions.Int
    * Limit how many GymMembers to delete.
    */
   limit?: number
+}
+
+/**
+ * GymMember.payments
+ */
+export type GymMember$paymentsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the GymPayment
+   */
+  select?: Prisma.GymPaymentSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the GymPayment
+   */
+  omit?: Prisma.GymPaymentOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.GymPaymentInclude<ExtArgs> | null
+  where?: Prisma.GymPaymentWhereInput
+  orderBy?: Prisma.GymPaymentOrderByWithRelationInput | Prisma.GymPaymentOrderByWithRelationInput[]
+  cursor?: Prisma.GymPaymentWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.GymPaymentScalarFieldEnum | Prisma.GymPaymentScalarFieldEnum[]
 }
 
 /**

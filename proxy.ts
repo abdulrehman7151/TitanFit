@@ -1,12 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { sessionCookieName, verifySessionToken } from "@/lib/session";
 
-const publicPages = new Set(["/login", "/signup"]);
+const publicPages = new Set(["/login", "/signup", "/forgot-password", "/reset-password"]);
 const publicAssets = new Set(["/icon.svg", "/favicon.ico", "/apple-icon.png"]);
 const publicApiRoutes = new Set([
   "/api/signup",
   "/api/login",
   "/api/logout",
+  "/api/forgot-password",
+  "/api/reset-password",
   "/api/cron/expire-member-fees",
 ]);
 

@@ -62,10 +62,10 @@ export function MobileSidebar() {
             <div className="flex items-center justify-between px-5 py-5">
               <div className="flex items-center gap-3">
                 <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#343D4C] text-sm font-bold text-white">
-                  F
+                  TF
                 </div>
                 <span className="text-lg font-semibold tracking-tight">
-                  Forme
+                  TitanFit
                 </span>
               </div>
               <button

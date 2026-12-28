@@ -51,9 +51,9 @@ export default function LoginPage() {
       <section className="w-full min-w-0 max-w-md rounded-2xl border border-[#E5E6E1] bg-white p-6 shadow-[0_18px_55px_rgba(24,29,37,0.07)] sm:p-10">
         <div className="mb-8 flex items-center gap-3 sm:mb-9">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#343D4C] text-sm font-bold text-white">
-            F
+            TF
           </div>
-          <span className="text-lg font-semibold tracking-tight">Forme</span>
+          <span className="text-lg font-semibold tracking-tight">TitanFit</span>
         </div>
 
         <p className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-[#7B8491]">
@@ -101,6 +101,12 @@ export default function LoginPage() {
             hasError={passwordError}
           />
 
+          <p className="-mt-2 text-right text-sm">
+            <a href="/forgot-password" className="inline-flex min-h-11 items-center font-semibold text-[#343D4C] underline-offset-4 hover:underline">
+              Forgot password?
+            </a>
+          </p>
+
           <button
             type="submit"
             disabled={loading}
@@ -117,7 +123,7 @@ export default function LoginPage() {
         )}
 
         <p className="mt-7 text-center text-sm text-[#858D97]">
-          New to Forme?{" "}
+          New to TitanFit?{" "}
           <a
             href="/signup"
             className="inline-flex min-h-11 items-center font-semibold text-[#343D4C] underline-offset-4 hover:underline"

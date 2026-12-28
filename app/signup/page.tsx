@@ -194,10 +194,10 @@ export default function SignupPage() {
 
                     <div className="flex items-center gap-3">
                         <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#343D4C] text-sm font-bold text-white">
-                            F
+                            TF
                         </div>
                         <span className="text-lg font-semibold tracking-tight">
-                            Forme
+                            TitanFit
                         </span>
                     </div>
 
@@ -309,7 +309,7 @@ export default function SignupPage() {
                     </div>
 
                     <p className="text-xs text-[#9299A2]">
-                        © 2026 Forme. All rights reserved.
+                        © 2026 TitanFit. All rights reserved.
                     </p>
                 </section>
 
@@ -319,10 +319,10 @@ export default function SignupPage() {
 
                         <div className="mb-8 flex items-center gap-3 lg:hidden">
                             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#343D4C] text-sm font-bold text-white">
-                                F
+                                TF
                             </div>
                             <span className="text-lg font-semibold tracking-tight">
-                                Forme
+                                TitanFit
                             </span>
                         </div>
 

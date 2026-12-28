@@ -20,9 +20,9 @@ export default function DashboardLayout({
       <aside className="hidden md:fixed md:inset-y-0 md:flex md:w-64 md:flex-col md:border-r md:border-[#E5E6E1] md:bg-white">
         <div className="flex items-center gap-3 px-7 py-7">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#343D4C] text-sm font-bold text-white">
-            F
+            TF
           </div>
-          <span className="text-lg font-semibold tracking-tight">Forme</span>
+          <span className="text-lg font-semibold tracking-tight">TitanFit</span>
         </div>
         <p className="px-7 pb-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#9AA1AA]">
           Gym workspace
@@ -35,10 +35,10 @@ export default function DashboardLayout({
           <div className="flex min-w-0 items-center gap-2 md:hidden">
             <MobileSidebar />
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#343D4C] text-xs font-bold text-white">
-              F
+              TF
             </div>
             <span className="truncate font-semibold tracking-tight">
-              Forme
+              TitanFit
             </span>
           </div>
           <p className="hidden text-sm font-medium text-[#68717D] md:block">

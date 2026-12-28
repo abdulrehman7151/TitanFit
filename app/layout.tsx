@@ -25,7 +25,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Titan Fit",
+  title: "TitanFit",
   description: "GYM MANAGEMENT",
 };
 

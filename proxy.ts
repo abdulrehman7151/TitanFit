@@ -2,7 +2,16 @@ import { NextResponse, type NextRequest } from "next/server";
 import { sessionCookieName, verifySessionToken } from "@/lib/session";
 
 const publicPages = new Set(["/login", "/signup", "/forgot-password", "/reset-password"]);
-const publicAssets = new Set(["/icon.svg", "/favicon.ico", "/apple-icon.png"]);
+const publicAssets = new Set([
+  "/icon.svg",
+  "/favicon.ico",
+  "/apple-icon",
+  "/apple-icon.png",
+  "/opengraph-image",
+  "/twitter-image",
+  "/manifest.webmanifest",
+  "/robots.txt",
+]);
 const publicApiRoutes = new Set([
   "/api/signup",
   "/api/login",
@@ -49,5 +58,7 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/|favicon\\.ico|icon\\.svg|apple-icon\\.png).*)"],
+  matcher: [
+    "/((?!_next/|favicon\\.ico|icon\\.svg|apple-icon|opengraph-image|twitter-image|manifest\\.webmanifest|robots\\.txt).*)",
+  ],
 };

@@ -1,8 +1,8 @@
-
 "use client";
 
 import { ChangeEvent, FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
+import PasswordField from "../password-field";
 
 type SignupForm = {
     fullName: string;
@@ -10,37 +10,45 @@ type SignupForm = {
     phone: string;
     gymName: string;
     password: string;
+    confirmPassword: string;
 };
 
+type TextFieldName = "fullName" | "email" | "phone" | "gymName";
+
 const fields: {
-    name: keyof SignupForm;
+    name: TextFieldName;
     label: string;
     placeholder: string;
     type: string;
+    autoComplete: string;
 }[] = [
     {
         name: "fullName",
         label: "Full name",
         placeholder: "Enter your full name",
         type: "text",
+        autoComplete: "name",
     },
     {
         name: "email",
         label: "Email address",
         placeholder: "you@example.com",
         type: "email",
+        autoComplete: "email",
     },
     {
         name: "phone",
         label: "Phone number",
         placeholder: "+92 300 1234567",
         type: "tel",
+        autoComplete: "tel",
     },
     {
         name: "gymName",
         label: "Gym name",
         placeholder: "Enter your gym name",
         type: "text",
+        autoComplete: "organization",
     },
 ];
 
@@ -52,30 +60,110 @@ export default function SignupPage() {
         phone: "",
         gymName: "",
         password: "",
+        confirmPassword: "",
     });
 
     const [loading, setLoading] = useState(false);
     const [feedback, setFeedback] = useState("");
     const [hasError, setHasError] = useState(false);
+    const [fieldErrors, setFieldErrors] = useState<
+        Partial<Record<keyof SignupForm, string>>
+    >({});
+
+    const passwordRules = [
+        {
+            label: "At least 8 characters",
+            met: form.password.length >= 8,
+        },
+        {
+            label: "Includes a letter (a-z)",
+            met: /[A-Za-z]/.test(form.password),
+        },
+        {
+            label: "Includes a number (0-9)",
+            met: /[0-9]/.test(form.password),
+        },
+    ];
+    const passwordValid = passwordRules.every((rule) => rule.met);
+    const passwordsMatch =
+        form.confirmPassword.length > 0 &&
+        form.password === form.confirmPassword;
 
     const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
-        setForm({ ...form, [e.currentTarget.name]: e.currentTarget.value });
+        const { name, value } = e.currentTarget;
+        setForm((current) => ({ ...current, [name]: value }));
+        setFieldErrors((current) => {
+            if (!current[name as keyof SignupForm]) return current;
+            const next = { ...current };
+            delete next[name as keyof SignupForm];
+            return next;
+        });
+    };
+
+    // Only the wrong field is cleared; everything else stays as typed.
+    const clearField = (field: keyof SignupForm) => {
+        setForm((current) => {
+            const next = { ...current, [field]: "" };
+            if (field === "password") {
+                next.confirmPassword = "";
+            }
+            return next;
+        });
     };
 
     const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
-        setLoading(true);
         setFeedback("");
+        setHasError(false);
+        setFieldErrors({});
+
+        if (!passwordValid) {
+            setHasError(true);
+            setFieldErrors({
+                password:
+                    "Password must be at least 8 characters and include both letters and numbers.",
+            });
+            setFeedback("Please fix the password and try again.");
+            clearField("password");
+            return;
+        }
+
+        if (form.password !== form.confirmPassword) {
+            setHasError(true);
+            setFieldErrors({
+                confirmPassword: "Passwords do not match.",
+            });
+            setFeedback("Passwords do not match. Please re-enter the confirm password.");
+            clearField("confirmPassword");
+            return;
+        }
+
+        setLoading(true);
 
         try {
+            const payload = {
+                fullName: form.fullName,
+                email: form.email,
+                phone: form.phone,
+                gymName: form.gymName,
+                password: form.password,
+            };
             const response = await fetch("/api/signup", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(form),
+                body: JSON.stringify(payload),
             });
-            const result: { message?: string } = await response.json();
+            const result: { message?: string; field?: string } =
+                await response.json();
 
             if (!response.ok) {
+                const field = result.field as keyof SignupForm | undefined;
+                if (field && field in form) {
+                    setFieldErrors({
+                        [field]: result.message ?? "Please check this field.",
+                    });
+                    clearField(field);
+                }
                 throw new Error(result.message ?? "Unable to create your account.");
             }
 
@@ -245,7 +333,7 @@ export default function SignupPage() {
                             </p>
                         </div>
 
-                        <form onSubmit={handleSubmit} className="space-y-5">
+                        <form onSubmit={handleSubmit} className="space-y-5" noValidate>
 
                             {fields.map((field) => (
                                 <div key={field.name}>
@@ -260,37 +348,107 @@ export default function SignupPage() {
                                         id={field.name}
                                         name={field.name}
                                         type={field.type}
+                                        autoComplete={field.autoComplete}
                                         value={form[field.name]}
                                         onChange={handleChange}
                                         placeholder={field.placeholder}
                                         required
-                                        className="h-[52px] w-full rounded-xl border border-[#E4E6E2] bg-[#FCFCFA] px-4 text-sm text-[#181D25] outline-none transition-all duration-200 placeholder:text-[#A5ABB2] hover:border-[#B8BEC5] focus:border-[#343D4C] focus:bg-white focus:ring-4 focus:ring-[#343D4C]/[0.06]"
+                                        aria-invalid={fieldErrors[field.name] ? true : undefined}
+                                        className={`h-[52px] w-full rounded-xl border bg-[#FCFCFA] px-4 text-sm text-[#181D25] outline-none transition-all duration-200 placeholder:text-[#A5ABB2] focus:bg-white focus:ring-4 ${
+                                            fieldErrors[field.name]
+                                                ? "border-red-500 focus:border-red-500 focus:ring-red-500/10"
+                                                : "border-[#E4E6E2] hover:border-[#B8BEC5] focus:border-[#343D4C] focus:ring-[#343D4C]/[0.06]"
+                                        }`}
                                     />
+                                    {fieldErrors[field.name] && (
+                                        <p role="alert" className="mt-2 text-xs text-red-600">
+                                            {fieldErrors[field.name]}
+                                        </p>
+                                    )}
                                 </div>
                             ))}
 
                             <div>
-                                <label
-                                    htmlFor="password"
-                                    className="mb-2 block text-sm font-medium text-[#343D4C]"
-                                >
-                                    Password
-                                </label>
-                                <input
+                                <PasswordField
                                     id="password"
                                     name="password"
-                                    type="password"
-                                    autoComplete="new-password"
-                                    minLength={8}
-                                    maxLength={128}
+                                    label="Password"
                                     value={form.password}
                                     onChange={handleChange}
-                                    required
-                                    className="h-[52px] w-full rounded-xl border border-[#E4E6E2] bg-[#FCFCFA] px-4 text-sm text-[#181D25] outline-none transition-all duration-200 placeholder:text-[#A5ABB2] hover:border-[#B8BEC5] focus:border-[#343D4C] focus:bg-white focus:ring-4 focus:ring-[#343D4C]/[0.06]"
+                                    autoComplete="new-password"
+                                    placeholder="Enter your password"
+                                    minLength={8}
+                                    hasError={Boolean(fieldErrors.password)}
                                 />
-                                <p className="mt-2 text-xs text-[#858D97]">
-                                    Use at least 8 characters.
-                                </p>
+                                <ul className="mt-2 space-y-1" aria-label="Password requirements">
+                                    {passwordRules.map((rule) => (
+                                        <li
+                                            key={rule.label}
+                                            className={`flex items-center gap-1.5 text-xs transition-colors ${
+                                                rule.met
+                                                    ? "font-medium text-green-600"
+                                                    : "text-[#858D97]"
+                                            }`}
+                                        >
+                                            <svg
+                                                width="14"
+                                                height="14"
+                                                viewBox="0 0 24 24"
+                                                fill="none"
+                                                stroke="currentColor"
+                                                strokeWidth="2.5"
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                                aria-hidden="true"
+                                            >
+                                                {rule.met ? (
+                                                    <path d="M20 6 9 17l-5-5" />
+                                                ) : (
+                                                    <circle cx="12" cy="12" r="9" />
+                                                )}
+                                            </svg>
+                                            {rule.label}
+                                        </li>
+                                    ))}
+                                </ul>
+                                {fieldErrors.password && (
+                                    <p role="alert" className="mt-2 text-xs text-red-600">
+                                        {fieldErrors.password}
+                                    </p>
+                                )}
+                            </div>
+
+                            <div>
+                                <PasswordField
+                                    id="confirmPassword"
+                                    name="confirmPassword"
+                                    label="Confirm password"
+                                    value={form.confirmPassword}
+                                    onChange={handleChange}
+                                    autoComplete="new-password"
+                                    placeholder="Re-enter your password"
+                                    hasError={Boolean(
+                                        fieldErrors.confirmPassword ||
+                                            (form.confirmPassword.length > 0 &&
+                                                !passwordsMatch)
+                                    )}
+                                />
+                                {form.confirmPassword.length > 0 &&
+                                    (passwordsMatch ? (
+                                        <p className="mt-2 text-xs font-medium text-green-600">
+                                            Passwords match.
+                                        </p>
+                                    ) : (
+                                        <p role="alert" className="mt-2 text-xs text-red-600">
+                                            Passwords do not match.
+                                        </p>
+                                    ))}
+                                {fieldErrors.confirmPassword &&
+                                    form.confirmPassword.length === 0 && (
+                                        <p role="alert" className="mt-2 text-xs text-red-600">
+                                            {fieldErrors.confirmPassword}
+                                        </p>
+                                    )}
                             </div>
 
                             <button

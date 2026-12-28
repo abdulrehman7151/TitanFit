@@ -2,18 +2,21 @@
 
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
+import PasswordField from "../password-field";
 
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [feedback, setFeedback] = useState("");
+  const [passwordError, setPasswordError] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setLoading(true);
     setFeedback("");
+    setPasswordError(false);
 
     try {
       const response = await fetch("/api/login", {
@@ -24,6 +27,11 @@ export default function LoginPage() {
       const result: { message?: string } = await response.json();
 
       if (!response.ok) {
+        // Keep the email as typed; only the wrong password is cleared.
+        if (response.status === 401) {
+          setPassword("");
+          setPasswordError(true);
+        }
         throw new Error(result.message ?? "Unable to sign in.");
       }
 
@@ -79,25 +87,18 @@ export default function LoginPage() {
             />
           </div>
 
-          <div>
-            <label
-              htmlFor="password"
-              className="mb-2 block text-sm font-medium text-[#343D4C]"
-            >
-              Password
-            </label>
-            <input
-              id="password"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              required
-              maxLength={128}
-              value={password}
-              onChange={(event) => setPassword(event.currentTarget.value)}
-              className="h-[52px] w-full rounded-xl border border-[#E4E6E2] bg-[#FCFCFA] px-4 text-sm outline-none focus:border-[#343D4C] focus:bg-white focus:ring-4 focus:ring-[#343D4C]/[0.06]"
-            />
-          </div>
+          <PasswordField
+            id="password"
+            name="password"
+            label="Password"
+            value={password}
+            onChange={(event) => {
+              setPassword(event.currentTarget.value);
+              setPasswordError(false);
+            }}
+            autoComplete="current-password"
+            hasError={passwordError}
+          />
 
           <button
             type="submit"

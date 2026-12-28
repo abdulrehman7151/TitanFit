@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>TitanFit</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#181c22"/>
+      <stop offset="1" stop-color="#05070a"/>
+    </linearGradient>
+    <linearGradient id="volt" x1="10" y1="14" x2="54" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#d9f99d"/>
+      <stop offset="0.55" stop-color="#a3e635"/>
+      <stop offset="1" stop-color="#65a30d"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#bg)"/>
+  <rect x="1.5" y="1.5" width="61" height="61" rx="12.5" fill="none" stroke="#a3e635" stroke-opacity="0.35" stroke-width="2"/>
+  <!-- Barbell forming the crossbar of the T -->
+  <g fill="url(#volt)">
+    <rect x="17" y="17" width="30" height="7" rx="3.5"/>
+    <rect x="9" y="11" width="6" height="19" rx="3"/>
+    <rect x="49" y="11" width="6" height="19" rx="3"/>
+    <!-- Stem of the T -->
+    <path d="M27 24h10v20.5c0 3.6-2.2 5.5-5 5.5s-5-1.9-5-5.5V24Z"/>
+  </g>
+</svg>

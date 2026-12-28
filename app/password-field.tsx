@@ -52,7 +52,7 @@ export default function PasswordField({
           onChange={onChange}
           required={required}
           aria-invalid={hasError || undefined}
-          className={`h-[52px] w-full rounded-xl border bg-[#FCFCFA] px-4 pr-12 text-sm text-[#181D25] outline-none transition-all duration-200 placeholder:text-[#A5ABB2] focus:bg-white focus:ring-4 ${
+          className={`h-[52px] w-full min-w-0 rounded-xl border bg-[#FCFCFA] px-4 pr-12 text-base text-[#181D25] outline-none transition-all duration-200 placeholder:text-[#A5ABB2] focus:bg-white focus:ring-4 sm:text-sm ${
             hasError
               ? "border-red-500 focus:border-red-500 focus:ring-red-500/10"
               : "border-[#E4E6E2] hover:border-[#B8BEC5] focus:border-[#343D4C] focus:ring-[#343D4C]/[0.06]"
@@ -64,7 +64,7 @@ export default function PasswordField({
           aria-label={visible ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}
           aria-pressed={visible}
           title={visible ? "Hide password" : "Show password"}
-          className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-[#7B8491] transition-colors hover:bg-[#F2F3F0] hover:text-[#343D4C] focus:outline-none focus:ring-2 focus:ring-[#343D4C]/30"
+          className="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg text-[#7B8491] transition-colors hover:bg-[#F2F3F0] hover:text-[#343D4C] focus:outline-none focus:ring-2 focus:ring-[#343D4C]/30"
         >
           {visible ? (
             <svg

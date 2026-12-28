@@ -21,6 +21,7 @@ const fields: {
     placeholder: string;
     type: string;
     autoComplete: string;
+    inputMode?: "email" | "tel" | "text";
 }[] = [
     {
         name: "fullName",
@@ -35,6 +36,7 @@ const fields: {
         placeholder: "you@example.com",
         type: "email",
         autoComplete: "email",
+        inputMode: "email",
     },
     {
         name: "phone",
@@ -42,6 +44,7 @@ const fields: {
         placeholder: "+92 300 1234567",
         type: "tel",
         autoComplete: "tel",
+        inputMode: "tel",
     },
     {
         name: "gymName",
@@ -183,11 +186,11 @@ export default function SignupPage() {
     };
 
     return (
-        <main className="min-h-screen bg-[#F7F7F2] text-[#181D25]">
-            <div className="grid min-h-screen lg:grid-cols-2">
+        <main className="min-h-dvh bg-[#F7F7F2] text-[#181D25]">
+            <div className="grid min-h-dvh lg:grid-cols-2">
 
-                {/* LEFT: PRODUCT SHOWCASE */}
-                <section className="relative flex flex-col justify-between overflow-hidden px-8 py-9 sm:px-12 lg:px-16 lg:py-12">
+                {/* LEFT: PRODUCT SHOWCASE (desktop only) */}
+                <section className="relative hidden flex-col justify-between overflow-hidden px-8 py-9 sm:px-12 lg:flex lg:px-16 lg:py-12">
 
                     <div className="flex items-center gap-3">
                         <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#343D4C] text-sm font-bold text-white">
@@ -218,8 +221,6 @@ export default function SignupPage() {
 
                         {/* PRODUCT PREVIEW */}
                         <div className="mt-12 overflow-hidden rounded-2xl border border-[#E5E6E1] bg-white shadow-[0_18px_55px_rgba(24,29,37,0.07)]">
-
-                            {/* Preview header */}
                             <div className="flex items-center justify-between border-b border-[#ECEDE9] px-5 py-4">
                                 <div className="flex items-center gap-2">
                                     <div className="h-2.5 w-2.5 rounded-full bg-[#343D4C]" />
@@ -245,7 +246,6 @@ export default function SignupPage() {
                                     </div>
                                 </div>
 
-                                {/* Metrics */}
                                 <div className="mt-7 grid grid-cols-2 gap-3">
                                     {[
                                         { label: "Total members", value: "1,248" },
@@ -267,7 +267,6 @@ export default function SignupPage() {
                                     ))}
                                 </div>
 
-                                {/* Activity section */}
                                 <div className="mt-5 rounded-xl border border-[#ECEDE9] p-4">
                                     <div className="flex items-center justify-between">
                                         <p className="text-sm font-semibold">
@@ -314,16 +313,25 @@ export default function SignupPage() {
                     </p>
                 </section>
 
-                {/* RIGHT: SIGNUP FORM */}
-                <section className="flex items-center justify-center border-t border-[#E8E9E4] bg-white px-6 py-14 sm:px-12 lg:border-l lg:border-t-0 lg:px-16">
-                    <div className="w-full max-w-md">
+                {/* RIGHT: SIGNUP FORM (only panel on mobile) */}
+                <section className="flex min-w-0 items-start justify-center bg-white px-4 py-8 sm:px-12 sm:py-14 lg:items-center lg:border-l lg:border-[#E8E9E4] lg:px-16">
+                    <div className="w-full min-w-0 max-w-md">
 
-                        <div className="mb-10">
+                        <div className="mb-8 flex items-center gap-3 lg:hidden">
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#343D4C] text-sm font-bold text-white">
+                                F
+                            </div>
+                            <span className="text-lg font-semibold tracking-tight">
+                                Forme
+                            </span>
+                        </div>
+
+                        <div className="mb-8 sm:mb-10">
                             <p className="mb-4 text-xs font-semibold uppercase tracking-[0.2em] text-[#7B8491]">
                                 Get started
                             </p>
 
-                            <h2 className="text-3xl font-semibold tracking-[-0.04em] sm:text-4xl">
+                            <h2 className="text-[28px] font-semibold leading-tight tracking-[-0.04em] sm:text-4xl">
                                 Create your account
                             </h2>
 
@@ -349,12 +357,13 @@ export default function SignupPage() {
                                         name={field.name}
                                         type={field.type}
                                         autoComplete={field.autoComplete}
+                                        inputMode={field.inputMode}
                                         value={form[field.name]}
                                         onChange={handleChange}
                                         placeholder={field.placeholder}
                                         required
                                         aria-invalid={fieldErrors[field.name] ? true : undefined}
-                                        className={`h-[52px] w-full rounded-xl border bg-[#FCFCFA] px-4 text-sm text-[#181D25] outline-none transition-all duration-200 placeholder:text-[#A5ABB2] focus:bg-white focus:ring-4 ${
+                                        className={`h-[52px] w-full min-w-0 rounded-xl border bg-[#FCFCFA] px-4 text-base text-[#181D25] outline-none transition-all duration-200 placeholder:text-[#A5ABB2] focus:bg-white focus:ring-4 sm:text-sm ${
                                             fieldErrors[field.name]
                                                 ? "border-red-500 focus:border-red-500 focus:ring-red-500/10"
                                                 : "border-[#E4E6E2] hover:border-[#B8BEC5] focus:border-[#343D4C] focus:ring-[#343D4C]/[0.06]"
@@ -464,7 +473,7 @@ export default function SignupPage() {
                         {feedback && (
                             <p
                                 role={hasError ? "alert" : "status"}
-                                className={`mt-4 text-sm ${hasError ? "text-red-600" : "text-green-700"}`}
+                                className={`mt-4 break-words text-sm ${hasError ? "text-red-600" : "text-green-700"}`}
                             >
                                 {feedback}
                             </p>
@@ -474,13 +483,13 @@ export default function SignupPage() {
                             Already have an account?{" "}
                             <a
                                 href="/login"
-                                className="font-semibold text-[#343D4C] underline-offset-4 hover:underline"
+                                className="inline-flex min-h-11 items-center font-semibold text-[#343D4C] underline-offset-4 hover:underline"
                             >
                                 Sign in
                             </a>
                         </p>
 
-                        <p className="mt-12 text-center text-xs leading-5 text-[#A0A6AD]">
+                        <p className="mt-10 text-center text-xs leading-5 text-[#A0A6AD] sm:mt-12">
                             By creating an account, you agree to our Terms
                             of Service and Privacy Policy.
                         </p>

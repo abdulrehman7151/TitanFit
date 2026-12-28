@@ -6,6 +6,7 @@ import {
 } from "@/app/generated/prisma/client";
 import { getAuthenticatedUser } from "@/lib/auth";
 import prisma from "@/lib/prisma";
+import { DashboardSkeleton } from "./dashboard-skeleton";
 
 function monthStartUtc(year: number, month: number) {
   return new Date(Date.UTC(year, month, 1));
@@ -56,13 +57,7 @@ function formatRelativeTime(date: Date, now: Date) {
 export default function DashboardPage() {
   return (
     <main className="mx-auto max-w-7xl">
-      <Suspense
-        fallback={
-          <section className="rounded-2xl border border-[#E5E6E1] bg-white p-8 sm:p-12">
-            <p className="text-sm text-[#737B87]">Loading your dashboard...</p>
-          </section>
-        }
-      >
+      <Suspense fallback={<DashboardSkeleton />}>
         <DashboardContent />
       </Suspense>
     </main>

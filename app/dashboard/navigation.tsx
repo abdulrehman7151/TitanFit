@@ -11,6 +11,8 @@ const navigationItems = [
     label: "New registration",
     symbol: "+",
   },
+  { href: "/dashboard/activity", label: "Activity", symbol: "A" },
+  { href: "/dashboard/profile", label: "Profile", symbol: "P" },
 ];
 
 export function DashboardNavigation() {
@@ -19,7 +21,7 @@ export function DashboardNavigation() {
   return (
     <nav
       aria-label="Gym dashboard"
-      className="flex gap-2 md:flex-col md:px-3"
+      className="grid grid-cols-2 gap-2 md:flex md:flex-col md:px-3"
     >
       {navigationItems.map((item) => {
         const active =
@@ -32,7 +34,7 @@ export function DashboardNavigation() {
             key={item.href}
             href={item.href}
             aria-current={active ? "page" : undefined}
-            className={`flex min-w-0 flex-1 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors md:flex-none ${
+            className={`flex min-w-0 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
               active
                 ? "bg-[#EEF1F4] text-[#263241]"
                 : "text-[#737B87] hover:bg-[#F7F7F4] hover:text-[#343D4C]"

@@ -3,15 +3,35 @@ import { redirect } from "next/navigation";
 import { getAuthenticatedUser } from "@/lib/auth";
 import { NewMemberForm } from "./new-member-form";
 
+function NewMemberSkeleton() {
+  return (
+    <main className="mx-auto max-w-3xl" aria-busy="true">
+      <span className="sr-only">Loading registration form...</span>
+      <div aria-hidden="true" className="animate-pulse">
+        <div className="mb-8 space-y-3">
+          <div className="h-3 w-24 rounded bg-[#E5E7E2]" />
+          <div className="h-9 w-64 rounded bg-[#E5E7E2]" />
+          <div className="h-4 w-48 rounded bg-[#E5E7E2]" />
+        </div>
+        <section className="rounded-2xl border border-[#E5E6E1] bg-white p-6 sm:p-8">
+          <div className="grid gap-5 sm:grid-cols-2">
+            {Array.from({ length: 4 }, (_, index) => (
+              <div key={index}>
+                <div className="mb-2 h-4 w-28 rounded bg-[#E5E7E2]" />
+                <div className="h-[50px] rounded-xl bg-[#E5E7E2]" />
+              </div>
+            ))}
+          </div>
+          <div className="mt-7 h-12 w-44 rounded-xl bg-[#E5E7E2]" />
+        </section>
+      </div>
+    </main>
+  );
+}
+
 export default function NewMemberPage() {
   return (
-    <Suspense
-      fallback={
-        <main className="mx-auto max-w-3xl">
-          <p className="text-sm text-[#737B87]">Loading registration form...</p>
-        </main>
-      }
-    >
+    <Suspense fallback={<NewMemberSkeleton />}>
       <NewMemberContent />
     </Suspense>
   );

@@ -6,15 +6,68 @@ import { expirePaidMembers } from "@/lib/member-fees";
 import prisma from "@/lib/prisma";
 import { MembersList, type MemberListItem } from "./members-list";
 
+function MembersSkeleton() {
+  return (
+    <main className="mx-auto max-w-7xl" aria-busy="true">
+      <span className="sr-only">Loading members...</span>
+      <div aria-hidden="true" className="animate-pulse">
+        <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+          <div className="space-y-3">
+            <div className="h-3 w-24 rounded bg-[#E5E7E2]" />
+            <div className="h-9 w-40 rounded bg-[#E5E7E2]" />
+            <div className="h-4 w-64 rounded bg-[#E5E7E2]" />
+          </div>
+          <div className="h-11 w-40 rounded-xl bg-[#E5E7E2]" />
+        </div>
+        <section className="overflow-hidden rounded-2xl border border-[#E5E6E1] bg-white">
+          <div className="flex flex-col gap-4 border-b border-[#ECEDE9] p-5 sm:p-6">
+            <div className="flex flex-col justify-between gap-4 lg:flex-row">
+              <div className="flex gap-2">
+                {[24, 16, 20].map((width) => (
+                  <div
+                    key={width}
+                    className="h-10 rounded-xl bg-[#E5E7E2]"
+                    style={{ width: `${width * 4}px` }}
+                  />
+                ))}
+              </div>
+              <div className="h-11 w-full rounded-xl bg-[#E5E7E2] lg:max-w-sm" />
+            </div>
+          </div>
+          <div className="overflow-x-auto">
+            <div className="min-w-[1040px]">
+              <div className="grid grid-cols-8 gap-4 bg-[#FAFAF8] px-5 py-4">
+                {Array.from({ length: 8 }, (_, index) => (
+                  <div
+                    key={index}
+                    className="h-3 rounded bg-[#E5E7E2]"
+                  />
+                ))}
+              </div>
+              {Array.from({ length: 6 }, (_, row) => (
+                <div
+                  key={row}
+                  className="grid grid-cols-8 gap-4 border-t border-[#F0F0ED] px-5 py-5"
+                >
+                  {Array.from({ length: 8 }, (_, column) => (
+                    <div
+                      key={column}
+                      className="h-4 rounded bg-[#E5E7E2]"
+                    />
+                  ))}
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  );
+}
+
 export default function MembersPage() {
   return (
-    <Suspense
-      fallback={
-        <main className="mx-auto max-w-7xl">
-          <p className="text-sm text-[#737B87]">Loading members...</p>
-        </main>
-      }
-    >
+    <Suspense fallback={<MembersSkeleton />}>
       <MembersContent />
     </Suspense>
   );

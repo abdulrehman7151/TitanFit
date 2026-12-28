@@ -46,11 +46,19 @@ export async function verifySessionToken(token?: string) {
       audience: sessionAudience,
     });
 
-    if (typeof payload.sub !== "string" || typeof payload.email !== "string") {
+    if (
+      typeof payload.sub !== "string" ||
+      typeof payload.email !== "string" ||
+      typeof payload.exp !== "number"
+    ) {
       return null;
     }
 
-    return { userId: payload.sub, email: payload.email };
+    return {
+      userId: payload.sub,
+      email: payload.email,
+      expiresAt: payload.exp * 1000,
+    };
   } catch {
     return null;
   }

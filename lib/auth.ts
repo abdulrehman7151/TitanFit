@@ -16,7 +16,9 @@ export async function getAuthenticatedUser() {
       id: true,
       fullName: true,
       email: true,
+      phone: true,
       gymName: true,
+      createdAt: true,
     },
   });
 }

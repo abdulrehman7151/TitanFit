@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getAuthenticatedUser } from "@/lib/auth";
+import { getMemberActivityStatus } from "@/lib/member-activity";
 import prisma from "@/lib/prisma";
 import {
   money, parseRevenueParams, planLabel, revenueBounds, revenuePlans, revenueRanges,
@@ -53,7 +54,7 @@ export default async function RevenuePage({
       : Promise.resolve(null),
     prisma.gymMember.findMany({
       where: { gymOwnerId: user.id },
-      select: { feeStatus: true, gymPlan: true },
+      select: { feeStatus: true, gymPlan: true, lastPaidAt: true, createdAt: true },
     }),
     prisma.gymMember.count({
       where: { ...memberWhere, ...(date ? { createdAt: date } : {}) },
@@ -67,9 +68,13 @@ export default async function RevenuePage({
     : prevTotal === 0 ? (total > 0 ? Infinity : 0)
     : ((total - prevTotal) / prevTotal) * 100;
 
-  const paidCount = members.filter((m) => m.feeStatus === "PAID").length;
-  const pendingCount = members.length - paidCount;
-  const collectionRate = members.length ? (paidCount / members.length) * 100 : 0;
+  const activeMembers = members.filter(
+    (m) => getMemberActivityStatus(m.feeStatus, m.lastPaidAt, m.createdAt) === "ACTIVE"
+  );
+  const inactiveCount = members.length - activeMembers.length;
+  const paidCount = activeMembers.filter((m) => m.feeStatus === "PAID").length;
+  const pendingCount = activeMembers.length - paidCount;
+  const collectionRate = activeMembers.length ? (paidCount / activeMembers.length) * 100 : 0;
   const pendingEstimate = pendingCount * avg;
 
   // Revenue by plan
@@ -135,8 +140,8 @@ export default async function RevenuePage({
   const kpis = [
     { label: "Collections", value: money(total), note: growthText, dark: true },
     { label: "Payments", value: payments.length.toLocaleString("en-PK"), note: `Avg ${money(avg)} per payment` },
-    { label: "Collection rate", value: `${collectionRate.toFixed(0)}%`, note: `${paidCount} paid of ${members.length} members` },
-    { label: "Pending", value: pendingCount.toLocaleString("en-PK"), note: avg ? `Est. ${money(pendingEstimate)} still to collect` : "Members awaiting payment" },
+    { label: "Collection rate", value: `${collectionRate.toLocaleString("en-PK", { maximumFractionDigits: 0 })}%`, note: `${paidCount} paid of ${activeMembers.length} active members` },
+    { label: "Pending", value: pendingCount.toLocaleString("en-PK"), note: avg ? `Est. ${money(pendingEstimate)} still to collect` : "Active members awaiting payment" },
     { label: "New members", value: newMembers.toLocaleString("en-PK"), note: "Joined in this period" },
     { label: "Best " + (monthly ? "month" : "day"), value: bestBucket ? money(bestBucket.total) : money(0), note: bestBucket ? bestBucket.label : "No payments yet" },
   ];
@@ -149,7 +154,9 @@ export default async function RevenuePage({
       : `Collections are down ${Math.abs(growth).toFixed(1)}% versus the previous period (${money(prevTotal)}) — check pending members.`);
   if (pendingCount > 0)
     insights.push(`${pendingCount} member${pendingCount === 1 ? "" : "s"} still pending${avg ? ` — about ${money(pendingEstimate)} at the current average fee` : ""}. A fee reminder can recover this.`);
-  if (members.length && collectionRate < 70)
+  if (inactiveCount > 0)
+    insights.push(`${inactiveCount} inactive member${inactiveCount === 1 ? "" : "s"} (no fee paid for 2+ months) excluded from pending and collection rate.`);
+  if (activeMembers.length && collectionRate < 70)
     insights.push(`Collection rate is ${collectionRate.toFixed(0)}% — below 70%. Collecting from pending members is the fastest revenue gain.`);
   if (!payments.length) insights.push("No payments in this filter yet. Mark a member paid with the amount received and it will appear here.");
 
@@ -301,7 +308,7 @@ export default async function RevenuePage({
               ))}
             </ul>
             {pendingCount > 0 && (
-              <Link href="/dashboard/members" className="mt-4 inline-block min-h-11 rounded-xl bg-[#343D4C] px-5 py-3 text-sm font-medium text-white">
+              <Link href="/dashboard/members?filter=UNPAID" className="mt-4 inline-block min-h-11 rounded-xl bg-[#343D4C] px-5 py-3 text-sm font-medium text-white">
                 View pending members
               </Link>
             )}

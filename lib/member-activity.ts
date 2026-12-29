@@ -21,6 +21,10 @@ function addUtcMonths(date: Date, months: number) {
   );
 }
 
+export function getInactiveThreshold(now = new Date()) {
+  return addUtcMonths(now, -2);
+}
+
 export function getMemberActivityStatus(
   feeStatus: MemberFeeStatusValue,
   lastPaidAt: Date | string | null,

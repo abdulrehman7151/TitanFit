@@ -66,15 +66,32 @@ function MembersSkeleton() {
   );
 }
 
-export default function MembersPage() {
+export default async function MembersPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const { filter } = await searchParams;
+  const initialFilter =
+    filter === "PAID" ||
+    filter === "UNPAID" ||
+    filter === "ACTIVE" ||
+    filter === "INACTIVE"
+      ? filter
+      : "ALL";
+
   return (
     <Suspense fallback={<MembersSkeleton />}>
-      <MembersContent />
+      <MembersContent initialFilter={initialFilter} />
     </Suspense>
   );
 }
 
-async function MembersContent() {
+async function MembersContent({
+  initialFilter,
+}: {
+  initialFilter: "ALL" | "PAID" | "UNPAID" | "ACTIVE" | "INACTIVE";
+}) {
   const user = await getAuthenticatedUser();
 
   if (!user) {
@@ -131,7 +148,7 @@ async function MembersContent() {
         </Link>
       </div>
 
-      <MembersList initialMembers={items} />
+      <MembersList initialMembers={items} initialFilter={initialFilter} />
     </main>
   );
 }

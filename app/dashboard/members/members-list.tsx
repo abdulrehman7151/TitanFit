@@ -39,11 +39,13 @@ const filters: { value: MemberFilter; label: string }[] = [
 
 export function MembersList({
   initialMembers,
+  initialFilter = "ALL",
 }: {
   initialMembers: MemberListItem[];
+  initialFilter?: MemberFilter;
 }) {
   const [members, setMembers] = useState(initialMembers);
-  const [filter, setFilter] = useState<MemberFilter>("ALL");
+  const [filter, setFilter] = useState<MemberFilter>(initialFilter);
   const [search, setSearch] = useState("");
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState("");
@@ -59,7 +61,10 @@ export function MembersList({
     () => ({
       ALL: members.length,
       PAID: members.filter((member) => member.feeStatus === "PAID").length,
-      UNPAID: members.filter((member) => member.feeStatus === "UNPAID").length,
+      UNPAID: members.filter(
+        (member) =>
+          member.feeStatus === "UNPAID" && member.activityStatus === "ACTIVE"
+      ).length,
       ACTIVE: members.filter((member) => member.activityStatus === "ACTIVE")
         .length,
       INACTIVE: members.filter(
@@ -76,7 +81,9 @@ export function MembersList({
       const matchesFilter =
         filter === "ALL" ||
         (filter === "PAID" && member.feeStatus === "PAID") ||
-        (filter === "UNPAID" && member.feeStatus === "UNPAID") ||
+        (filter === "UNPAID" &&
+          member.feeStatus === "UNPAID" &&
+          member.activityStatus === "ACTIVE") ||
         (filter === "ACTIVE" && member.activityStatus === "ACTIVE") ||
         (filter === "INACTIVE" && member.activityStatus === "INACTIVE");
       const matchesName = member.name.toLocaleLowerCase().includes(query);

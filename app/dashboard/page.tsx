@@ -1,10 +1,12 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
   MemberFeeStatus,
   Prisma,
 } from "@/app/generated/prisma/client";
 import { getAuthenticatedUser } from "@/lib/auth";
+import { getInactiveThreshold } from "@/lib/member-activity";
 import prisma from "@/lib/prisma";
 import { DashboardSkeleton } from "./dashboard-skeleton";
 
@@ -79,11 +81,23 @@ async function DashboardContent() {
   const sixMonthsStart = monthStartUtc(year, currentMonth - 5);
   const yearStart = monthStartUtc(year, 0);
 
+  const inactiveThreshold = getInactiveThreshold(now);
+  const inactiveWhere = {
+    gymOwnerId: user.id,
+    feeStatus: MemberFeeStatus.UNPAID,
+    OR: [
+      { lastPaidAt: { lte: inactiveThreshold } },
+      { lastPaidAt: null, createdAt: { lte: inactiveThreshold } },
+    ],
+  };
+
   const [
     newJoiningCount,
     totalMemberCount,
     paidMemberCount,
     unpaidMemberCount,
+    inactiveMemberCount,
+    inactiveMembers,
     yearRevenueAggregate,
     paymentsForChart,
     recentPayments,
@@ -100,7 +114,21 @@ async function DashboardContent() {
       where: { gymOwnerId: user.id, feeStatus: MemberFeeStatus.PAID },
     }),
     prisma.gymMember.count({
-      where: { gymOwnerId: user.id, feeStatus: MemberFeeStatus.UNPAID },
+      where: {
+        gymOwnerId: user.id,
+        feeStatus: MemberFeeStatus.UNPAID,
+        OR: [
+          { lastPaidAt: { gt: inactiveThreshold } },
+          { lastPaidAt: null, createdAt: { gt: inactiveThreshold } },
+        ],
+      },
+    }),
+    prisma.gymMember.count({ where: inactiveWhere }),
+    prisma.gymMember.findMany({
+      where: inactiveWhere,
+      orderBy: { createdAt: "asc" },
+      take: 5,
+      select: { id: true, name: true, lastPaidAt: true, createdAt: true },
     }),
     prisma.gymPayment.aggregate({
       where: {
@@ -212,9 +240,16 @@ async function DashboardContent() {
     {
       label: "Unpaid members",
       value: unpaidMemberCount.toLocaleString("en-PK"),
-      note: "Currently awaiting payment",
+      note: "Active members awaiting payment",
       symbol: "!",
       color: "bg-[#FBF1E8] text-[#B16C36]",
+    },
+    {
+      label: "Inactive members",
+      value: inactiveMemberCount.toLocaleString("en-PK"),
+      note: "No fee paid for 2+ months",
+      symbol: "◌",
+      color: "bg-[#EEF0F2] text-[#68717D]",
     },
   ];
 
@@ -284,7 +319,7 @@ async function DashboardContent() {
 
       <section
         aria-label="Membership and fee summary"
-        className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+        className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-5"
       >
         {metrics.map((metric) => (
           <article
@@ -435,8 +470,64 @@ async function DashboardContent() {
               {unpaidMemberCount.toLocaleString("en-PK")}
             </p>
             <p className="mt-1 text-xs text-[#8B929B]">
-              Currently marked unpaid
+              Active members currently marked unpaid
             </p>
+          </div>
+
+          <div className="mt-4 rounded-xl bg-[#EEF0F2] p-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-medium text-[#68717D]">
+                  Inactive members
+                </p>
+                <p className="mt-1 text-xl font-semibold tracking-tight">
+                  {inactiveMemberCount.toLocaleString("en-PK")}
+                </p>
+                <p className="mt-1 text-xs text-[#8B929B]">
+                  No fee paid for 2+ months · not counted as unpaid
+                </p>
+              </div>
+              <span
+                aria-hidden="true"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-sm font-bold text-[#68717D]"
+              >
+                ◌
+              </span>
+            </div>
+            {inactiveMembers.length === 0 ? (
+              <p className="mt-3 text-xs text-[#8B929B]">
+                No inactive members.
+              </p>
+            ) : (
+              <ul className="mt-3 space-y-2">
+                {inactiveMembers.map((member) => (
+                  <li
+                    key={member.id}
+                    className="flex items-center justify-between gap-3 text-sm"
+                  >
+                    <span className="min-w-0 truncate font-medium text-[#343D4C]">
+                      {member.name}
+                    </span>
+                    <span className="shrink-0 text-[11px] text-[#8B929B]">
+                      {member.lastPaidAt
+                        ? `Last paid ${member.lastPaidAt.toLocaleDateString(
+                            "en-PK",
+                            { day: "numeric", month: "short", timeZone: "UTC" }
+                          )}`
+                        : "Never paid"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {inactiveMemberCount > 0 && (
+              <Link
+                href="/dashboard/members?filter=INACTIVE"
+                className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-[#343D4C] px-4 py-2.5 text-sm font-medium text-white"
+              >
+                View inactive members
+              </Link>
+            )}
           </div>
         </section>
       </div>

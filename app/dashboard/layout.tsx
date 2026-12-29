@@ -1,6 +1,8 @@
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import type { ReactNode } from "react";
+import { getAuthenticatedUser } from "@/lib/auth";
 import { sessionCookieName, verifySessionToken } from "@/lib/session";
 import { LogoutButton } from "./logout-button";
 import { DashboardNavigation } from "./navigation";
@@ -12,6 +14,20 @@ export default function DashboardLayout({
 }: {
   children: ReactNode;
 }) {
+  return (
+    <Suspense fallback={null}>
+      <DashboardShell>{children}</DashboardShell>
+    </Suspense>
+  );
+}
+
+async function DashboardShell({ children }: { children: ReactNode }) {
+  // Server-side role guard for every /dashboard path: owners only.
+  // Admin accounts belong on /admin; anonymous users go to login.
+  const user = await getAuthenticatedUser().catch(() => null);
+  if (!user) redirect("/login");
+  if (user.role === "admin") redirect("/admin");
+
   return (
     <div className="min-h-dvh bg-[#F7F7F2] text-[#181D25] md:flex">
       <Suspense fallback={null}>

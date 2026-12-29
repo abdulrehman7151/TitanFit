@@ -1,26 +1,25 @@
 import { randomUUID } from "crypto";
 import { connection } from "next/server";
 import prisma from "@/lib/prisma";
-import { getAuthenticatedUser } from "@/lib/auth";
+import { ensureRoleColumn, getAuthenticatedUser } from "@/lib/auth";
 
 export type GymStatus = "ACTIVE" | "INACTIVE" | "SUSPENDED";
 export type PaymentStatus = "SUCCESS" | "PENDING" | "FAILED";
 
 let ensured: Promise<void> | null = null;
 
-/** Creates the platform-admin tables if missing. Safe to call on every request. */
+/**
+ * Creates the platform tables if missing. Safe to call on every request.
+ * Access is controlled by GymSignup.role ('owner' | 'admin') only —
+ * there is no separate SuperAdmin table; it is dropped if it still exists.
+ */
 export async function ensureAdminTables() {
   await connection();
   if (!ensured) {
     ensured = (async () => {
+      await ensureRoleColumn();
       const ddl = [
-        `CREATE TABLE IF NOT EXISTS SuperAdmin (
-          id VARCHAR(64) PRIMARY KEY,
-          email VARCHAR(254) NOT NULL UNIQUE,
-          name VARCHAR(120) NULL,
-          isActive TINYINT(1) NOT NULL DEFAULT 1,
-          createdAt DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
-        )`,
+        `DROP TABLE IF EXISTS SuperAdmin`,
         `CREATE TABLE IF NOT EXISTS GymPlatformStatus (
           gymId VARCHAR(64) PRIMARY KEY,
           status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE',
@@ -61,38 +60,31 @@ export async function ensureAdminTables() {
         )`,
       ];
       for (const sql of ddl) await prisma.$executeRawUnsafe(sql);
-      // Platform owner: always seeded as an active SuperAdmin. Login still
-      // requires this email's normal TitanFit (GymSignup) password.
-      await prisma.$executeRawUnsafe(
-        `INSERT INTO SuperAdmin (id, email, name, isActive)
-         VALUES (UUID(), 'maniii7151@gmail.com', 'Mani', 1)
-         ON DUPLICATE KEY UPDATE name = 'Mani', isActive = 1`
-      );
     })().catch((e) => { ensured = null; throw e; });
   }
   return ensured;
 }
 
-/** True when this (already password-verified) email is an active SuperAdmin. */
+/** True when this (already password-verified) account has GymSignup.role = 'admin'. */
 export async function isSuperAdminEmail(email: string) {
-  await ensureAdminTables();
-  const rows = await prisma.$queryRawUnsafe<{ email: string }[]>(
-    `SELECT email FROM SuperAdmin WHERE LOWER(email) = LOWER(?) AND isActive = 1 LIMIT 1`,
+  await ensureRoleColumn();
+  const rows = await prisma.$queryRawUnsafe<{ role: string | null }[]>(
+    `SELECT role FROM GymSignup WHERE LOWER(email) = LOWER(?) LIMIT 1`,
     email
   );
-  return rows.length > 0;
+  return rows[0]?.role === "admin";
 }
 
-/** Server-side authorization: logged-in user whose email is in SuperAdmin (active). */
+/**
+ * Server-side authorization for every /admin page and /api/admin route:
+ * the logged-in account's GymSignup.role must be 'admin', read fresh
+ * from the database on each request. Owners and anonymous users get null.
+ */
 export async function getSuperAdmin() {
   const user = await getAuthenticatedUser();
-  if (!user) return null;
+  if (!user || user.role !== "admin") return null;
   await ensureAdminTables();
-  const rows = await prisma.$queryRawUnsafe<{ email: string; name: string | null }[]>(
-    `SELECT email, name FROM SuperAdmin WHERE LOWER(email) = LOWER(?) AND isActive = 1 LIMIT 1`,
-    user.email
-  );
-  return rows.length ? { user, admin: rows[0] } : null;
+  return { user, admin: { email: user.email, name: user.fullName } };
 }
 
 export async function logAdminActivity(adminEmail: string, action: string, gymId: string | null, detail: string) {
@@ -124,6 +116,9 @@ const plainGym = (r: GymRow): GymRow => ({
   expiresAt: r.expiresAt ? new Date(r.expiresAt).toISOString() : null,
 });
 
+// Gyms are owner accounts only; the admin account itself is not a gym.
+const OWNER_ONLY = `COALESCE(g.role, 'owner') <> 'admin'`;
+
 const GYM_SELECT = `
   SELECT g.id, g.gymName, g.fullName, g.email, g.phone, g.createdAt,
     COALESCE(s.status, 'ACTIVE') AS status,
@@ -138,10 +133,10 @@ export async function listGyms(opts: { q?: string; status?: string; sort?: strin
   await ensureAdminTables();
   const perPage = Math.min(opts.perPage ?? 20, 100);
   const page = Math.max(opts.page ?? 1, 1);
-  const where: string[] = []; const args: unknown[] = [];
+  const where: string[] = [OWNER_ONLY]; const args: unknown[] = [];
   if (opts.q) { where.push(`(g.gymName LIKE ? OR g.fullName LIKE ? OR g.email LIKE ? OR g.phone LIKE ?)`); const like = `%${opts.q}%`; args.push(like, like, like, like); }
   if (opts.status && ["ACTIVE", "INACTIVE", "SUSPENDED"].includes(opts.status)) { where.push(`COALESCE(s.status,'ACTIVE') = ?`); args.push(opts.status); }
-  const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
+  const whereSql = `WHERE ${where.join(" AND ")}`;
   const orders: Record<string, string> = { newest: "g.createdAt DESC", oldest: "g.createdAt ASC", members: "members DESC", name: "g.gymName ASC" };
   const order = orders[opts.sort ?? "newest"] ?? "g.createdAt DESC";
   const totalRows = await prisma.$queryRawUnsafe<{ c: number }[]>(
@@ -153,7 +148,7 @@ export async function listGyms(opts: { q?: string; status?: string; sort?: strin
 
 export async function getGym(id: string) {
   await ensureAdminTables();
-  const rows = await prisma.$queryRawUnsafe<GymRow[]>(`${GYM_SELECT} WHERE g.id = ? LIMIT 1`, id);
+  const rows = await prisma.$queryRawUnsafe<GymRow[]>(`${GYM_SELECT} WHERE g.id = ? AND ${OWNER_ONLY} LIMIT 1`, id);
   return rows[0] ? plainGym(rows[0]) : null;
 }
 
@@ -167,7 +162,8 @@ export async function platformStats(rangeDays: number | null) {
         SUM(COALESCE(s.status,'ACTIVE')='SUSPENDED') suspended,
         SUM(g.createdAt >= DATE_FORMAT(NOW(),'%Y-%m-01')) newThisMonth,
         SUM(1=1 ${since.replaceAll("createdAt", "g.createdAt")}) inRange
-      FROM GymSignup g LEFT JOIN GymPlatformStatus s ON s.gymId = g.id`);
+      FROM GymSignup g LEFT JOIN GymPlatformStatus s ON s.gymId = g.id
+      WHERE ${OWNER_ONLY}`);
   const members = await prisma.$queryRawUnsafe<{ total: number; inactive: number; unpaid: number }[]>(`
       SELECT COUNT(*) total,
         SUM(${INACTIVE_MEMBER_SQL}) inactive,
@@ -200,7 +196,8 @@ export async function monthlySeries(months = 12) {
       GROUP BY ym ORDER BY ym`);
   const reg = await prisma.$queryRawUnsafe<{ ym: string; total: number }[]>(`
       SELECT DATE_FORMAT(createdAt,'%Y-%m') ym, COUNT(*) total FROM GymSignup
-      WHERE createdAt >= DATE_SUB(DATE_FORMAT(NOW(),'%Y-%m-01'), INTERVAL ${months - 1} MONTH)
+      WHERE COALESCE(role, 'owner') <> 'admin'
+        AND createdAt >= DATE_SUB(DATE_FORMAT(NOW(),'%Y-%m-01'), INTERVAL ${months - 1} MONTH)
       GROUP BY ym ORDER BY ym`);
   const out: { label: string; revenue: number; gyms: number }[] = [];
   const now = new Date();

@@ -26,6 +26,8 @@ model GymSignup {
   phone        String      @db.VarChar(40)
   gymName      String      @db.VarChar(160)
   passwordHash String?     @db.VarChar(255)
+  // 'owner' for every gym signup; 'admin' only when set manually in the DB.
+  role         String      @default("owner") @db.VarChar(20)
   createdAt    DateTime    @default(now())
   members      GymMember[]
 }

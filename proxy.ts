@@ -19,6 +19,7 @@ const publicApiRoutes = new Set([
   "/api/forgot-password",
   "/api/reset-password",
   "/api/cron/expire-member-fees",
+  "/api/health/role",
 ]);
 
 export async function proxy(request: NextRequest) {

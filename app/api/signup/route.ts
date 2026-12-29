@@ -17,29 +17,56 @@ type SignupInput = {
   password: string;
 };
 
-function isSignupInput(value: unknown): value is SignupInput {
+function invalidField(value: unknown): string | null {
   if (typeof value !== "object" || value === null) {
-    return false;
+    return null;
   }
 
   const input = value as Record<string, unknown>;
-  return (
-    typeof input.fullName === "string" &&
-    input.fullName.trim().length > 0 &&
-    input.fullName.trim().length <= 120 &&
-    typeof input.email === "string" &&
-    input.email.trim().length <= 254 &&
-    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email.trim()) &&
-    typeof input.phone === "string" &&
-    input.phone.trim().length > 0 &&
-    input.phone.trim().length <= 40 &&
-    typeof input.gymName === "string" &&
-    input.gymName.trim().length > 0 &&
-    input.gymName.trim().length <= 160 &&
-    typeof input.password === "string" &&
-    input.password.length >= 8 &&
-    input.password.length <= 128
-  );
+
+  if (
+    typeof input.fullName !== "string" ||
+    input.fullName.trim().length === 0 ||
+    input.fullName.trim().length > 120
+  ) {
+    return "fullName";
+  }
+  if (
+    typeof input.email !== "string" ||
+    input.email.trim().length > 254 ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email.trim())
+  ) {
+    return "email";
+  }
+  if (
+    typeof input.phone !== "string" ||
+    input.phone.trim().length === 0 ||
+    input.phone.trim().length > 40
+  ) {
+    return "phone";
+  }
+  if (
+    typeof input.gymName !== "string" ||
+    input.gymName.trim().length === 0 ||
+    input.gymName.trim().length > 160
+  ) {
+    return "gymName";
+  }
+  if (
+    typeof input.password !== "string" ||
+    input.password.length < 8 ||
+    input.password.length > 128 ||
+    !/[A-Za-z]/.test(input.password) ||
+    !/[0-9]/.test(input.password)
+  ) {
+    return "password";
+  }
+
+  return null;
+}
+
+function isSignupInput(value: unknown): value is SignupInput {
+  return invalidField(value) === null && typeof value === "object" && value !== null;
 }
 
 export async function POST(request: Request) {
@@ -55,8 +82,15 @@ export async function POST(request: Request) {
   }
 
   if (!isSignupInput(body)) {
+    const field = invalidField(body);
     return NextResponse.json(
-      { message: "Please complete all fields with valid information." },
+      {
+        message:
+          field === "password"
+            ? "Password must be at least 8 characters and include both letters and numbers."
+            : "Please complete all fields with valid information.",
+        field,
+      },
       { status: 400 }
     );
   }
@@ -95,7 +129,7 @@ export async function POST(request: Request) {
       error.code === "P2002"
     ) {
       return NextResponse.json(
-        { message: "An account with this email already exists." },
+        { message: "An account with this email already exists.", field: "email" },
         { status: 409 }
       );
     }

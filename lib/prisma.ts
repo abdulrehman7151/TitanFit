@@ -17,6 +17,8 @@ const adapter = new PrismaMariaDb({
   database: decodeURIComponent(url.pathname.slice(1)),
   ssl: true,
   connectionLimit: 5,
+  connectTimeout: 10_000,
+  acquireTimeout: 15_000,
 });
 
 const globalForPrisma = globalThis as unknown as {

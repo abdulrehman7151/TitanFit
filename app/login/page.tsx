@@ -47,17 +47,10 @@ export default function LoginPage() {
   };
 
   return (
-<<<<<<< HEAD
     <main className="flex min-h-screen items-center justify-center bg-[#F7F7F2] px-6 py-12 text-[#181D25]">
       <section className="w-full max-w-md rounded-2xl border border-[#E5E6E1] bg-white p-8 shadow-[0_18px_55px_rgba(24,29,37,0.07)] sm:p-10">
         <div className="mb-9 flex items-center gap-3">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#343D4C] text-sm font-bold text-white">
-=======
-    <main className="flex min-h-dvh items-center justify-center bg-[#F7F7F2] px-4 py-6 text-[#181D25] sm:px-6 sm:py-12">
-      <section className="w-full min-w-0 max-w-md rounded-2xl border border-[#E5E6E1] bg-white p-6 shadow-[0_18px_55px_rgba(24,29,37,0.07)] sm:p-10">
-        <div className="mb-8 flex items-center gap-3 sm:mb-9">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#343D4C] text-sm font-bold text-white">
->>>>>>> 395517d1d028cb55ca46a3bc3240ac24e340c4ea
             TF
           </div>
           <span className="text-lg font-semibold tracking-tight">TitanFit</span>

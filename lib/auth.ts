@@ -36,6 +36,8 @@ export async function ensureRoleColumn() {
       await prisma.$executeRawUnsafe(
         `UPDATE GymSignup SET role = 'owner' WHERE role IS NULL OR role = ''`
       );
+      // Role in GymSignup replaces the old separate SuperAdmin table.
+      await prisma.$executeRawUnsafe(`DROP TABLE IF EXISTS SuperAdmin`);
     })().catch((error) => {
       roleColumnEnsured = null;
       throw error;

@@ -14,9 +14,14 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 }
 
 async function AdminShell({ children }: { children: ReactNode }) {
-  const auth = await getSuperAdmin();
+  let auth: Awaited<ReturnType<typeof getSuperAdmin>> = null;
+  try {
+    auth = await getSuperAdmin();
+  } catch (error) {
+    console.error("SuperAdmin authorization check failed:", error);
+  }
   if (!auth) {
-    const user = await getAuthenticatedUser();
+    const user = await getAuthenticatedUser().catch(() => null);
     return (
       <main className="flex min-h-dvh items-center justify-center bg-[#F7F7F2] px-4 text-[#181D25]">
         <div className="w-full max-w-md rounded-2xl border border-[#E5E6E1] bg-white p-8 text-center">

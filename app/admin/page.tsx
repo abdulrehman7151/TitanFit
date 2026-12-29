@@ -7,23 +7,34 @@ import { BarChart, Card, StatusBadge } from "./ui";
 
 const RANGES: Record<string, number | null> = { "7d": 7, "30d": 30, "3m": 90, "6m": 180, "1y": 365, all: null };
 
+async function safe<T>(label: string, fn: () => Promise<T>, fallback: T): Promise<T> {
+  try {
+    return await fn();
+  } catch (error) {
+    console.error(`Admin overview ${label} failed:`, error);
+    return fallback;
+  }
+}
+
 async function AdminOverviewContent({ searchParams }: { searchParams: Promise<{ range?: string }> }) {
   const { range = "30d" } = await searchParams;
   const days = range in RANGES ? RANGES[range] : 30;
-  await ensureAdminTables();
-  const [stats, series, recent, activity, expiring, planDist] = await Promise.all([
-    platformStats(days),
-    monthlySeries(12),
-    listGyms({ perPage: 5 }),
-    prisma.$queryRawUnsafe<{ action: string; detail: string | null; createdAt: string }[]>(
-      `SELECT action, detail, createdAt FROM AdminActivity ORDER BY createdAt DESC LIMIT 8`),
-    prisma.$queryRawUnsafe<{ gymName: string; plan: string; expiresAt: string }[]>(`
-      SELECT g.gymName, s.plan, s.expiresAt FROM GymSubscription s JOIN GymSignup g ON g.id = s.gymId
-      WHERE s.status='ACTIVE' AND s.expiresAt BETWEEN NOW() AND DATE_ADD(NOW(), INTERVAL 14 DAY)
-      ORDER BY s.expiresAt ASC LIMIT 8`),
-    prisma.$queryRawUnsafe<{ plan: string; c: number }[]>(`
-      SELECT plan, COUNT(*) c FROM GymSubscription WHERE status='ACTIVE' AND expiresAt >= NOW() GROUP BY plan`),
-  ]);
+  await safe("ensureAdminTables", () => ensureAdminTables(), undefined);
+  // Sequential, individually-guarded queries: a parallel burst can exhaust the
+  // small DB pool, and one failing query must not crash the whole panel.
+  const stats = await safe("platformStats", () => platformStats(days), {
+    gyms: {}, members: {}, revenue: {}, subs: {},
+  } as Awaited<ReturnType<typeof platformStats>>);
+  const series = await safe("monthlySeries", () => monthlySeries(12), []);
+  const recent = await safe("listGyms", () => listGyms({ perPage: 5 }), { rows: [], total: 0, page: 1, perPage: 5 });
+  const activity = await safe("activity", () => prisma.$queryRawUnsafe<{ action: string; detail: string | null; createdAt: string }[]>(
+    `SELECT action, detail, createdAt FROM AdminActivity ORDER BY createdAt DESC LIMIT 8`), []);
+  const expiring = await safe("expiring", () => prisma.$queryRawUnsafe<{ gymName: string; plan: string; expiresAt: string }[]>(`
+    SELECT g.gymName, s.plan, s.expiresAt FROM GymSubscription s JOIN GymSignup g ON g.id = s.gymId
+    WHERE s.status='ACTIVE' AND s.expiresAt BETWEEN NOW() AND DATE_ADD(NOW(), INTERVAL 14 DAY)
+    ORDER BY s.expiresAt ASC LIMIT 8`), []);
+  const planDist = await safe("planDist", () => prisma.$queryRawUnsafe<{ plan: string; c: number }[]>(`
+    SELECT plan, COUNT(*) c FROM GymSubscription WHERE status='ACTIVE' AND expiresAt >= NOW() GROUP BY plan`), []);
   const g = stats.gyms, m = stats.members, r = stats.revenue, s = stats.subs;
 
   return (

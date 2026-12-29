@@ -117,6 +117,13 @@ export interface GymRow {
   plan: string | null; expiresAt: string | null; subStatus: string | null;
 }
 
+const plainGym = (r: GymRow): GymRow => ({
+  ...r,
+  members: num(r.members),
+  createdAt: r.createdAt ? new Date(r.createdAt).toISOString() : r.createdAt,
+  expiresAt: r.expiresAt ? new Date(r.expiresAt).toISOString() : null,
+});
+
 const GYM_SELECT = `
   SELECT g.id, g.gymName, g.fullName, g.email, g.phone, g.createdAt,
     COALESCE(s.status, 'ACTIVE') AS status,
@@ -141,33 +148,32 @@ export async function listGyms(opts: { q?: string; status?: string; sort?: strin
     `SELECT COUNT(*) AS c FROM GymSignup g LEFT JOIN GymPlatformStatus s ON s.gymId = g.id ${whereSql}`, ...args);
   const rows = await prisma.$queryRawUnsafe<GymRow[]>(
     `${GYM_SELECT} ${whereSql} ORDER BY ${order} LIMIT ${perPage} OFFSET ${(page - 1) * perPage}`, ...args);
-  return { rows: rows.map((r) => ({ ...r, members: num(r.members) })), total: num(totalRows[0]?.c), page, perPage };
+  return { rows: rows.map(plainGym), total: num(totalRows[0]?.c), page, perPage };
 }
 
 export async function getGym(id: string) {
   await ensureAdminTables();
   const rows = await prisma.$queryRawUnsafe<GymRow[]>(`${GYM_SELECT} WHERE g.id = ? LIMIT 1`, id);
-  return rows[0] ? { ...rows[0], members: num(rows[0].members) } : null;
+  return rows[0] ? plainGym(rows[0]) : null;
 }
 
 export async function platformStats(rangeDays: number | null) {
   await ensureAdminTables();
   const since = rangeDays ? `AND createdAt >= DATE_SUB(NOW(), INTERVAL ${Math.floor(rangeDays)} DAY)` : "";
-  const [gyms, members, revenue, subs] = await Promise.all([
-    prisma.$queryRawUnsafe<{ total: number; active: number; inactive: number; suspended: number; newThisMonth: number; inRange: number }[]>(`
+  const gyms = await prisma.$queryRawUnsafe<{ total: number; active: number; inactive: number; suspended: number; newThisMonth: number; inRange: number }[]>(`
       SELECT COUNT(*) total,
         SUM(COALESCE(s.status,'ACTIVE')='ACTIVE') active,
         SUM(COALESCE(s.status,'ACTIVE')='INACTIVE') inactive,
         SUM(COALESCE(s.status,'ACTIVE')='SUSPENDED') suspended,
         SUM(g.createdAt >= DATE_FORMAT(NOW(),'%Y-%m-01')) newThisMonth,
         SUM(1=1 ${since.replaceAll("createdAt", "g.createdAt")}) inRange
-      FROM GymSignup g LEFT JOIN GymPlatformStatus s ON s.gymId = g.id`),
-    prisma.$queryRawUnsafe<{ total: number; inactive: number; unpaid: number }[]>(`
+      FROM GymSignup g LEFT JOIN GymPlatformStatus s ON s.gymId = g.id`);
+  const members = await prisma.$queryRawUnsafe<{ total: number; inactive: number; unpaid: number }[]>(`
       SELECT COUNT(*) total,
         SUM(${INACTIVE_MEMBER_SQL}) inactive,
         SUM(m.feeStatus='UNPAID' AND NOT (${INACTIVE_MEMBER_SQL})) unpaid
-      FROM GymMember m`),
-    prisma.$queryRawUnsafe<{ lifetime: number; thisMonth: number; thisYear: number; pending: number; failed: number; successCount: number; pendingCount: number; failedCount: number }[]>(`
+      FROM GymMember m`);
+  const revenue = await prisma.$queryRawUnsafe<{ lifetime: number; thisMonth: number; thisYear: number; pending: number; failed: number; successCount: number; pendingCount: number; failedCount: number }[]>(`
       SELECT
         COALESCE(SUM(CASE WHEN status='SUCCESS' THEN amount END),0) lifetime,
         COALESCE(SUM(CASE WHEN status='SUCCESS' AND paidAt >= DATE_FORMAT(NOW(),'%Y-%m-01') THEN amount END),0) thisMonth,
@@ -175,28 +181,27 @@ export async function platformStats(rangeDays: number | null) {
         COALESCE(SUM(CASE WHEN status='PENDING' THEN amount END),0) pending,
         COALESCE(SUM(CASE WHEN status='FAILED' THEN amount END),0) failed,
         SUM(status='SUCCESS') successCount, SUM(status='PENDING') pendingCount, SUM(status='FAILED') failedCount
-      FROM PlatformPayment`),
-    prisma.$queryRawUnsafe<{ mrr: number; activeSubs: number; expiringSoon: number }[]>(`
+      FROM PlatformPayment`);
+  const subs = await prisma.$queryRawUnsafe<{ mrr: number; activeSubs: number; expiringSoon: number }[]>(`
       SELECT COALESCE(SUM(amount / CASE plan WHEN 'YEARLY' THEN 12 WHEN 'HALF_YEARLY' THEN 6 WHEN 'QUARTERLY' THEN 3 ELSE 1 END),0) mrr,
         COUNT(*) activeSubs,
         SUM(expiresAt BETWEEN NOW() AND DATE_ADD(NOW(), INTERVAL 14 DAY)) expiringSoon
-      FROM GymSubscription WHERE status='ACTIVE' AND expiresAt >= NOW()`),
-  ]);
-  return { gyms: gyms[0], members: members[0], revenue: revenue[0], subs: subs[0] };
+      FROM GymSubscription WHERE status='ACTIVE' AND expiresAt >= NOW()`);
+  const plain = <T extends Record<string, unknown>>(row: T | undefined) =>
+    Object.fromEntries(Object.entries(row ?? {}).map(([k, v]) => [k, num(v)])) as { [K in keyof T]: number };
+  return { gyms: plain(gyms[0]), members: plain(members[0]), revenue: plain(revenue[0]), subs: plain(subs[0]) };
 }
 
 export async function monthlySeries(months = 12) {
   await ensureAdminTables();
-  const [rev, reg] = await Promise.all([
-    prisma.$queryRawUnsafe<{ ym: string; total: number }[]>(`
+  const rev = await prisma.$queryRawUnsafe<{ ym: string; total: number }[]>(`
       SELECT DATE_FORMAT(paidAt,'%Y-%m') ym, SUM(amount) total FROM PlatformPayment
       WHERE status='SUCCESS' AND paidAt >= DATE_SUB(DATE_FORMAT(NOW(),'%Y-%m-01'), INTERVAL ${months - 1} MONTH)
-      GROUP BY ym ORDER BY ym`),
-    prisma.$queryRawUnsafe<{ ym: string; total: number }[]>(`
+      GROUP BY ym ORDER BY ym`);
+  const reg = await prisma.$queryRawUnsafe<{ ym: string; total: number }[]>(`
       SELECT DATE_FORMAT(createdAt,'%Y-%m') ym, COUNT(*) total FROM GymSignup
       WHERE createdAt >= DATE_SUB(DATE_FORMAT(NOW(),'%Y-%m-01'), INTERVAL ${months - 1} MONTH)
-      GROUP BY ym ORDER BY ym`),
-  ]);
+      GROUP BY ym ORDER BY ym`);
   const out: { label: string; revenue: number; gyms: number }[] = [];
   const now = new Date();
   for (let i = months - 1; i >= 0; i--) {

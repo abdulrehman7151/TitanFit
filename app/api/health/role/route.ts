@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { ensureRoleColumn } from "@/lib/auth";
+import { ensureRoleColumn } from "@/lib/role-migration";
 
 export const dynamic = "force-dynamic";
 

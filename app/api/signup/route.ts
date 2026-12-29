@@ -8,6 +8,7 @@ import {
   sessionCookieName,
   sessionDurationSeconds,
 } from "@/lib/session";
+import { isSuperAdminEmail } from "@/lib/super-admin";
 
 type SignupInput = {
   fullName: string;
@@ -110,8 +111,16 @@ export async function POST(request: Request) {
     });
 
     const token = await createSessionToken(user.id, user.email);
+    // SuperAdmins land on the platform panel; gym owners on their dashboard.
+    // A SuperAdmin-check failure must never block a valid signup.
+    let redirectTo = "/dashboard";
+    try {
+      if (await isSuperAdminEmail(user.email)) redirectTo = "/admin";
+    } catch (adminError) {
+      console.error("SuperAdmin check failed:", adminError);
+    }
     const response = NextResponse.json(
-      { message: "Your account has been created." },
+      { message: "Your account has been created.", redirectTo },
       { status: 201 }
     );
     response.cookies.set(sessionCookieName, token, {

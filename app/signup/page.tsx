@@ -156,7 +156,7 @@ export default function SignupPage() {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(payload),
             });
-            const result: { message?: string; field?: string } =
+            const result: { message?: string; field?: string; redirectTo?: string } =
                 await response.json();
 
             if (!response.ok) {
@@ -171,7 +171,7 @@ export default function SignupPage() {
             }
 
             setHasError(false);
-            router.replace("/dashboard");
+            router.replace(result.redirectTo === "/admin" ? "/admin" : "/dashboard");
             router.refresh();
         } catch (error) {
             setHasError(true);

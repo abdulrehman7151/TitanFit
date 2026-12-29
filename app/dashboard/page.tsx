@@ -8,6 +8,7 @@ import {
 import { getAuthenticatedUser } from "@/lib/auth";
 import { getInactiveThreshold } from "@/lib/member-activity";
 import prisma from "@/lib/prisma";
+import { isSuperAdminEmail } from "@/lib/super-admin";
 import { DashboardSkeleton } from "./dashboard-skeleton";
 
 function monthStartUtc(year: number, month: number) {
@@ -71,6 +72,17 @@ async function DashboardContent() {
 
   if (!user) {
     redirect("/login");
+  }
+
+  // SuperAdmins land on the platform panel, even with an existing session.
+  let isSuperAdmin = false;
+  try {
+    isSuperAdmin = await isSuperAdminEmail(user.email);
+  } catch (adminError) {
+    console.error("SuperAdmin check failed:", adminError);
+  }
+  if (isSuperAdmin) {
+    redirect("/admin");
   }
 
   const now = new Date();

@@ -24,7 +24,8 @@ export default function LoginPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
       });
-      const result: { message?: string } = await response.json();
+      const result: { message?: string; redirectTo?: string } =
+        await response.json();
 
       if (!response.ok) {
         // Keep the email as typed; only the wrong password is cleared.
@@ -35,7 +36,7 @@ export default function LoginPage() {
         throw new Error(result.message ?? "Unable to sign in.");
       }
 
-      router.replace("/dashboard");
+      router.replace(result.redirectTo === "/admin" ? "/admin" : "/dashboard");
       router.refresh();
     } catch (error) {
       setFeedback(

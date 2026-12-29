@@ -61,9 +61,26 @@ export async function ensureAdminTables() {
         )`,
       ];
       for (const sql of ddl) await prisma.$executeRawUnsafe(sql);
+      // Platform owner: always seeded as an active SuperAdmin. Login still
+      // requires this email's normal TitanFit (GymSignup) password.
+      await prisma.$executeRawUnsafe(
+        `INSERT INTO SuperAdmin (id, email, name, isActive)
+         VALUES (UUID(), 'maniii7151@gmail.com', 'Mani', 1)
+         ON DUPLICATE KEY UPDATE name = 'Mani', isActive = 1`
+      );
     })().catch((e) => { ensured = null; throw e; });
   }
   return ensured;
+}
+
+/** True when this (already password-verified) email is an active SuperAdmin. */
+export async function isSuperAdminEmail(email: string) {
+  await ensureAdminTables();
+  const rows = await prisma.$queryRawUnsafe<{ email: string }[]>(
+    `SELECT email FROM SuperAdmin WHERE LOWER(email) = LOWER(?) AND isActive = 1 LIMIT 1`,
+    email
+  );
+  return rows.length > 0;
 }
 
 /** Server-side authorization: logged-in user whose email is in SuperAdmin (active). */

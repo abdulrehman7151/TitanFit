@@ -7,6 +7,7 @@ import {
   sessionCookieName,
   sessionDurationSeconds,
 } from "@/lib/session";
+import { isSuperAdminEmail } from "@/lib/super-admin";
 
 export async function POST(request: Request) {
   let body: unknown;
@@ -56,7 +57,18 @@ export async function POST(request: Request) {
     }
 
     const token = await createSessionToken(user.id, user.email);
-    const response = NextResponse.json({ message: "Signed in successfully." });
+    // SuperAdmins land on the platform panel; gym owners on their dashboard.
+    // A SuperAdmin-check failure must never block a valid gym login.
+    let redirectTo = "/dashboard";
+    try {
+      if (await isSuperAdminEmail(user.email)) redirectTo = "/admin";
+    } catch (adminError) {
+      console.error("SuperAdmin check failed:", adminError);
+    }
+    const response = NextResponse.json({
+      message: "Signed in successfully.",
+      redirectTo,
+    });
     response.cookies.set(sessionCookieName, token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",

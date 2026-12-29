@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
 async function post(url: string, body: unknown) {
@@ -34,7 +34,7 @@ export function StatusActions({ gymId, gymName, status }: { gymId: string; gymNa
 
 export function SubscriptionForm({ gymId }: { gymId: string }) {
   const router = useRouter(); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState("");
-  async function submit(e: React.FormEvent<HTMLFormElement>) {
+  async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault(); setBusy(true); setMsg("");
     const f = new FormData(e.currentTarget);
     try {
@@ -66,7 +66,7 @@ export function SubscriptionForm({ gymId }: { gymId: string }) {
 
 export function PaymentForm({ gymId }: { gymId: string }) {
   const router = useRouter(); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState("");
-  async function submit(e: React.FormEvent<HTMLFormElement>) {
+  async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault(); setBusy(true); setMsg("");
     const f = new FormData(e.currentTarget);
     try {

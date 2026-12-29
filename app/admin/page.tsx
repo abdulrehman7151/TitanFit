@@ -7,7 +7,7 @@ const RANGES: Record<string, number | null> = { "7d": 7, "30d": 30, "3m": 90, "6
 
 export default async function AdminOverview({ searchParams }: { searchParams: Promise<{ range?: string }> }) {
   const { range = "30d" } = await searchParams;
-  const days = RANGES[range] ?? 30;
+  const days = range in RANGES ? RANGES[range] : 30;
   await ensureAdminTables();
   const [stats, series, recent, activity, expiring, planDist] = await Promise.all([
     platformStats(days),

@@ -1,8 +1,6 @@
-import { NextResponse } from "next/server";
+import { NextResponse, connection } from "next/server";
 import prisma from "@/lib/prisma";
 import { ensureRoleColumn } from "@/lib/role-migration";
-
-export const dynamic = "force-dynamic";
 
 /**
  * Triggers the GymSignup.role migration and reports the result.
@@ -10,6 +8,7 @@ export const dynamic = "force-dynamic";
  * role counts) — no user data, no secrets.
  */
 export async function GET() {
+  await connection();
   let migrationError: string | null = null;
   try {
     await ensureRoleColumn();

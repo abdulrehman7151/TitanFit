@@ -2,6 +2,8 @@ import Link from "next/link";
 import { fmtDate, listGyms } from "@/lib/super-admin";
 import { StatusBadge, inputCls } from "../ui";
 
+export const dynamic = "force-dynamic";
+
 export default async function AdminGyms({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const page = Number(sp.page ?? 1) || 1;

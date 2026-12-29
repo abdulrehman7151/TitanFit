@@ -2,6 +2,8 @@ import prisma from "@/lib/prisma";
 import { ensureAdminTables, fmtDate, money, monthlySeries, num, platformStats } from "@/lib/super-admin";
 import { BarChart, Card, StatusBadge } from "../ui";
 
+export const dynamic = "force-dynamic";
+
 export default async function AdminRevenue() {
   await ensureAdminTables();
   const [stats, series, txns, byPlan] = await Promise.all([

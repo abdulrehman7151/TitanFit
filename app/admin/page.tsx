@@ -3,6 +3,8 @@ import prisma from "@/lib/prisma";
 import { ensureAdminTables, fmtDate, listGyms, money, monthlySeries, num, platformStats } from "@/lib/super-admin";
 import { BarChart, Card, StatusBadge } from "./ui";
 
+export const dynamic = "force-dynamic";
+
 const RANGES: Record<string, number | null> = { "7d": 7, "30d": 30, "3m": 90, "6m": 180, "1y": 365, all: null };
 
 export default async function AdminOverview({ searchParams }: { searchParams: Promise<{ range?: string }> }) {

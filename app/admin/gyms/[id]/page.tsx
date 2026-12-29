@@ -5,6 +5,8 @@ import { INACTIVE_MEMBER_SQL, fmtDate, getGym, money, num } from "@/lib/super-ad
 import { Card, StatusBadge, inputCls } from "../../ui";
 import { PaymentForm, StatusActions, SubscriptionForm } from "./actions";
 
+export const dynamic = "force-dynamic";
+
 const TABS = ["overview", "members", "payments", "subscription", "activity"] as const;
 
 export default async function GymDetail({ params, searchParams }: {

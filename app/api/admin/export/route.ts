@@ -1,6 +1,8 @@
 import prisma from "@/lib/prisma";
 import { ensureAdminTables, getSuperAdmin, listGyms } from "@/lib/super-admin";
 
+export const dynamic = "force-dynamic";
+
 const esc = (v: unknown) => `"${String(v ?? "").replaceAll('"', '""')}"`;
 
 export async function GET(req: Request) {

@@ -1,13 +1,13 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import prisma from "@/lib/prisma";
 import { ensureAdminTables, fmtDate, listGyms, money, monthlySeries, num, platformStats } from "@/lib/super-admin";
 import { BarChart, Card, StatusBadge } from "./ui";
 
-export const dynamic = "force-dynamic";
 
 const RANGES: Record<string, number | null> = { "7d": 7, "30d": 30, "3m": 90, "6m": 180, "1y": 365, all: null };
 
-export default async function AdminOverview({ searchParams }: { searchParams: Promise<{ range?: string }> }) {
+async function AdminOverviewContent({ searchParams }: { searchParams: Promise<{ range?: string }> }) {
   const { range = "30d" } = await searchParams;
   const days = range in RANGES ? RANGES[range] : 30;
   await ensureAdminTables();
@@ -95,4 +95,8 @@ export default async function AdminOverview({ searchParams }: { searchParams: Pr
       </div>
     </main>
   );
+}
+
+export default function AdminOverview(props: { searchParams: Promise<any> }) {
+  return <Suspense fallback={<p className="p-8 text-sm text-[#68717D]">Loading…</p>}><AdminOverviewContent {...props} /></Suspense>;
 }

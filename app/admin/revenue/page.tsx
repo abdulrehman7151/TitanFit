@@ -1,10 +1,10 @@
+import { Suspense } from "react";
 import prisma from "@/lib/prisma";
 import { ensureAdminTables, fmtDate, money, monthlySeries, num, platformStats } from "@/lib/super-admin";
 import { BarChart, Card, StatusBadge } from "../ui";
 
-export const dynamic = "force-dynamic";
 
-export default async function AdminRevenue() {
+async function AdminRevenueContent() {
   await ensureAdminTables();
   const [stats, series, txns, byPlan] = await Promise.all([
     platformStats(null),
@@ -56,4 +56,8 @@ export default async function AdminRevenue() {
       </section>
     </main>
   );
+}
+
+export default function AdminRevenue() {
+  return <Suspense fallback={<p className="p-8 text-sm text-[#68717D]">Loading…</p>}><AdminRevenueContent /></Suspense>;
 }

@@ -1,4 +1,5 @@
 import { randomUUID } from "crypto";
+import { connection } from "next/server";
 import prisma from "@/lib/prisma";
 import { getAuthenticatedUser } from "@/lib/auth";
 
@@ -8,7 +9,8 @@ export type PaymentStatus = "SUCCESS" | "PENDING" | "FAILED";
 let ensured: Promise<void> | null = null;
 
 /** Creates the platform-admin tables if missing. Safe to call on every request. */
-export function ensureAdminTables() {
+export async function ensureAdminTables() {
+  await connection();
   if (!ensured) {
     ensured = (async () => {
       const ddl = [

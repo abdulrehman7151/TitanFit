@@ -1,10 +1,10 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { fmtDate, listGyms } from "@/lib/super-admin";
 import { StatusBadge, inputCls } from "../ui";
 
-export const dynamic = "force-dynamic";
 
-export default async function AdminGyms({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+async function AdminGymsContent({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const page = Number(sp.page ?? 1) || 1;
   const { rows, total, perPage } = await listGyms({ q: sp.q, status: sp.status, sort: sp.sort, page });
@@ -65,4 +65,8 @@ export default async function AdminGyms({ searchParams }: { searchParams: Promis
       </div>
     </main>
   );
+}
+
+export default function AdminGyms(props: { searchParams: Promise<any> }) {
+  return <Suspense fallback={<p className="p-8 text-sm text-[#68717D]">Loading…</p>}><AdminGymsContent {...props} /></Suspense>;
 }

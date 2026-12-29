@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { getSuperAdmin } from "@/lib/super-admin";
 import { getAuthenticatedUser } from "@/lib/auth";
 
@@ -9,7 +9,11 @@ const nav = [
   { href: "/admin/revenue", label: "Revenue" },
 ];
 
-export default async function AdminLayout({ children }: { children: ReactNode }) {
+export default function AdminLayout({ children }: { children: ReactNode }) {
+  return <Suspense fallback={null}><AdminShell>{children}</AdminShell></Suspense>;
+}
+
+async function AdminShell({ children }: { children: ReactNode }) {
   const auth = await getSuperAdmin();
   if (!auth) {
     const user = await getAuthenticatedUser();

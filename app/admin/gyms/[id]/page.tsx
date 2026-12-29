@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import prisma from "@/lib/prisma";
@@ -5,11 +6,10 @@ import { INACTIVE_MEMBER_SQL, fmtDate, getGym, money, num } from "@/lib/super-ad
 import { Card, StatusBadge, inputCls } from "../../ui";
 import { PaymentForm, StatusActions, SubscriptionForm } from "./actions";
 
-export const dynamic = "force-dynamic";
 
 const TABS = ["overview", "members", "payments", "subscription", "activity"] as const;
 
-export default async function GymDetail({ params, searchParams }: {
+async function GymDetailContent({ params, searchParams }: {
   params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; q?: string }>;
 }) {
   const { id } = await params; const sp = await searchParams;
@@ -151,4 +151,8 @@ export default async function GymDetail({ params, searchParams }: {
       )}
     </main>
   );
+}
+
+export default function GymDetail(props: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; q?: string }> }) {
+  return <Suspense fallback={<p className="p-8 text-sm text-[#68717D]">Loading…</p>}><GymDetailContent {...props} /></Suspense>;
 }

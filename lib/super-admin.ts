@@ -116,7 +116,8 @@ export async function listGyms(opts: { q?: string; status?: string; sort?: strin
   if (opts.q) { where.push(`(g.gymName LIKE ? OR g.fullName LIKE ? OR g.email LIKE ? OR g.phone LIKE ?)`); const like = `%${opts.q}%`; args.push(like, like, like, like); }
   if (opts.status && ["ACTIVE", "INACTIVE", "SUSPENDED"].includes(opts.status)) { where.push(`COALESCE(s.status,'ACTIVE') = ?`); args.push(opts.status); }
   const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
-  const order = { newest: "g.createdAt DESC", oldest: "g.createdAt ASC", members: "members DESC", name: "g.gymName ASC" }[opts.sort ?? "newest"] ?? "g.createdAt DESC";
+  const orders: Record<string, string> = { newest: "g.createdAt DESC", oldest: "g.createdAt ASC", members: "members DESC", name: "g.gymName ASC" };
+  const order = orders[opts.sort ?? "newest"] ?? "g.createdAt DESC";
   const totalRows = await prisma.$queryRawUnsafe<{ c: number }[]>(
     `SELECT COUNT(*) AS c FROM GymSignup g LEFT JOIN GymPlatformStatus s ON s.gymId = g.id ${whereSql}`, ...args);
   const rows = await prisma.$queryRawUnsafe<GymRow[]>(

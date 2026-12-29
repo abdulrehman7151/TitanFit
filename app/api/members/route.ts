@@ -228,3 +228,55 @@ export async function PATCH(request: Request) {
     );
   }
 }
+
+export async function DELETE(request: Request) {
+  const user = await getAuthenticatedUser();
+  if (!user) {
+    return NextResponse.json(
+      { message: "Authentication required." },
+      { status: 401 }
+    );
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json(
+      { message: "Please submit valid delete data." },
+      { status: 400 }
+    );
+  }
+
+  if (
+    typeof body !== "object" ||
+    body === null ||
+    !("id" in body) ||
+    typeof body.id !== "string" ||
+    body.id.length === 0 ||
+    body.id.length > 191
+  ) {
+    return NextResponse.json(
+      { message: "Choose a valid member to delete." },
+      { status: 400 }
+    );
+  }
+
+  try {
+    const result = await prisma.gymMember.deleteMany({
+      where: { id: body.id, gymOwnerId: user.id },
+    });
+
+    if (result.count === 0) {
+      return NextResponse.json({ message: "Member not found." }, { status: 404 });
+    }
+
+    return NextResponse.json({ message: "Member deleted successfully." });
+  } catch (error) {
+    console.error("Unable to delete gym member:", error);
+    return NextResponse.json(
+      { message: "Unable to delete this member. Please try again." },
+      { status: 500 }
+    );
+  }
+}

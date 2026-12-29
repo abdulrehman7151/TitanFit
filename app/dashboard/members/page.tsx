@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getAuthenticatedUser } from "@/lib/auth";
 import { expirePaidMembers } from "@/lib/member-fees";
+import { getMemberActivityStatus } from "@/lib/member-activity";
 import prisma from "@/lib/prisma";
 import { MembersList, type MemberListItem } from "./members-list";
 
@@ -35,9 +36,9 @@ function MembersSkeleton() {
             </div>
           </div>
           <div className="overflow-x-auto">
-            <div className="min-w-[1040px]">
-              <div className="grid grid-cols-8 gap-4 bg-[#FAFAF8] px-5 py-4">
-                {Array.from({ length: 8 }, (_, index) => (
+            <div className="min-w-[1200px]">
+              <div className="grid grid-cols-9 gap-4 bg-[#FAFAF8] px-5 py-4">
+                {Array.from({ length: 9 }, (_, index) => (
                   <div
                     key={index}
                     className="h-3 rounded bg-[#E5E7E2]"
@@ -47,9 +48,9 @@ function MembersSkeleton() {
               {Array.from({ length: 6 }, (_, row) => (
                 <div
                   key={row}
-                  className="grid grid-cols-8 gap-4 border-t border-[#F0F0ED] px-5 py-5"
+                  className="grid grid-cols-9 gap-4 border-t border-[#F0F0ED] px-5 py-5"
                 >
-                  {Array.from({ length: 8 }, (_, column) => (
+                  {Array.from({ length: 9 }, (_, column) => (
                     <div
                       key={column}
                       className="h-4 rounded bg-[#E5E7E2]"
@@ -101,6 +102,11 @@ async function MembersContent() {
     ...member,
     lastPaidAt: member.lastPaidAt?.toISOString() ?? null,
     createdAt: member.createdAt.toISOString(),
+    activityStatus: getMemberActivityStatus(
+      member.feeStatus,
+      member.lastPaidAt,
+      member.createdAt
+    ),
   }));
 
   return (

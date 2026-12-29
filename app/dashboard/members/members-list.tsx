@@ -1,10 +1,14 @@
 "use client";
 
 import { type FormEvent, useMemo, useState } from "react";
+import {
+  getMemberActivityStatus,
+  type MemberActivityStatus,
+} from "@/lib/member-activity";
 
 type GymPlan = "MONTHLY" | "QUARTERLY" | "HALF_YEARLY" | "YEARLY";
 type FeeStatus = "PAID" | "UNPAID";
-type MemberFilter = "ALL" | FeeStatus;
+type MemberFilter = "ALL" | FeeStatus | MemberActivityStatus;
 
 export type MemberListItem = {
   id: string;
@@ -13,6 +17,7 @@ export type MemberListItem = {
   phoneNumber: string;
   gymPlan: GymPlan;
   feeStatus: FeeStatus;
+  activityStatus: MemberActivityStatus;
   lastPaidAt: string | null;
   createdAt: string;
 };
@@ -28,6 +33,8 @@ const filters: { value: MemberFilter; label: string }[] = [
   { value: "ALL", label: "All members" },
   { value: "PAID", label: "Paid" },
   { value: "UNPAID", label: "Unpaid" },
+  { value: "ACTIVE", label: "Active" },
+  { value: "INACTIVE", label: "Inactive" },
 ];
 
 export function MembersList({
@@ -45,12 +52,19 @@ export function MembersList({
     null
   );
   const [paymentAmount, setPaymentAmount] = useState("");
+  const [deleteMember, setDeleteMember] = useState<MemberListItem | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const counts = useMemo(
     () => ({
       ALL: members.length,
       PAID: members.filter((member) => member.feeStatus === "PAID").length,
       UNPAID: members.filter((member) => member.feeStatus === "UNPAID").length,
+      ACTIVE: members.filter((member) => member.activityStatus === "ACTIVE")
+        .length,
+      INACTIVE: members.filter(
+        (member) => member.activityStatus === "INACTIVE"
+      ).length,
     }),
     [members]
   );
@@ -60,7 +74,11 @@ export function MembersList({
 
     return members.filter((member) => {
       const matchesFilter =
-        filter === "ALL" || member.feeStatus === filter;
+        filter === "ALL" ||
+        (filter === "PAID" && member.feeStatus === "PAID") ||
+        (filter === "UNPAID" && member.feeStatus === "UNPAID") ||
+        (filter === "ACTIVE" && member.activityStatus === "ACTIVE") ||
+        (filter === "INACTIVE" && member.activityStatus === "INACTIVE");
       const matchesName = member.name.toLocaleLowerCase().includes(query);
       return matchesFilter && matchesName;
     });
@@ -105,6 +123,11 @@ export function MembersList({
                 ...item,
                 feeStatus,
                 lastPaidAt: result.lastPaidAt ?? item.lastPaidAt,
+                activityStatus: getMemberActivityStatus(
+                  feeStatus,
+                  result.lastPaidAt ?? item.lastPaidAt,
+                  item.createdAt
+                ),
               }
             : item
         )
@@ -137,6 +160,42 @@ export function MembersList({
     if (saved) {
       setPaymentMember(null);
       setPaymentAmount("");
+    }
+  }
+
+  async function confirmDelete() {
+    if (!deleteMember) {
+      return;
+    }
+
+    setDeletingId(deleteMember.id);
+    setFeedback("");
+
+    try {
+      const response = await fetch("/api/members", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: deleteMember.id }),
+      });
+      const result: { message?: string } = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message ?? "Unable to delete this member.");
+      }
+
+      setMembers((current) =>
+        current.filter((member) => member.id !== deleteMember.id)
+      );
+      setDeleteMember(null);
+      setHasError(false);
+      setFeedback(result.message ?? "Member deleted successfully.");
+    } catch (error) {
+      setHasError(true);
+      setFeedback(
+        error instanceof Error ? error.message : "Unable to delete this member."
+      );
+    } finally {
+      setDeletingId(null);
     }
   }
 
@@ -202,7 +261,7 @@ export function MembersList({
         </div>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1040px] text-left text-sm">
+          <table className="w-full min-w-[1200px] text-left text-sm">
             <thead className="bg-[#FAFAF8] text-xs uppercase tracking-[0.08em] text-[#858D97]">
               <tr>
                 <th scope="col" className="px-5 py-4 font-semibold">
@@ -219,6 +278,9 @@ export function MembersList({
                 </th>
                 <th scope="col" className="px-5 py-4 font-semibold">
                   Fee status
+                </th>
+                <th scope="col" className="px-5 py-4 font-semibold">
+                  Activity
                 </th>
                 <th scope="col" className="px-5 py-4 font-semibold">
                   Registered
@@ -257,6 +319,17 @@ export function MembersList({
                       {member.feeStatus === "PAID" ? "Paid" : "Unpaid"}
                     </span>
                   </td>
+                  <td className="px-5 py-4">
+                    <span
+                      className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${
+                        member.activityStatus === "ACTIVE"
+                          ? "bg-green-100 text-green-800"
+                          : "bg-slate-100 text-slate-700"
+                      }`}
+                    >
+                      {member.activityStatus === "ACTIVE" ? "Active" : "Inactive"}
+                    </span>
+                  </td>
                   <td className="px-5 py-4 text-[#737B87]">
                     {new Date(member.createdAt).toLocaleDateString("en-PK", {
                       day: "numeric",
@@ -277,23 +350,56 @@ export function MembersList({
                         )
                       : "Not recorded"}
                   </td>
-                  <td className="px-5 py-4">
-                    <button
-                      type="button"
-                      disabled={updatingId === member.id}
-                      onClick={() =>
-                        member.feeStatus === "PAID"
-                          ? changeFeeStatus(member, "UNPAID")
-                          : openPaymentDialog(member)
-                      }
-                      className="whitespace-nowrap text-xs font-semibold text-[#52637A] underline-offset-4 hover:underline disabled:opacity-50"
-                    >
-                      {updatingId === member.id
-                        ? "Updating..."
-                        : member.feeStatus === "PAID"
-                          ? "Mark unpaid"
-                          : "Mark paid"}
-                    </button>
+                  <td className="whitespace-nowrap px-5 py-4">
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        disabled={
+                          updatingId === member.id || deletingId === member.id
+                        }
+                        onClick={() =>
+                          member.feeStatus === "PAID"
+                            ? changeFeeStatus(member, "UNPAID")
+                            : openPaymentDialog(member)
+                        }
+                        className="whitespace-nowrap text-xs font-semibold text-[#52637A] underline-offset-4 hover:underline disabled:opacity-50"
+                      >
+                        {updatingId === member.id
+                          ? "Updating..."
+                          : member.feeStatus === "PAID"
+                            ? "Mark unpaid"
+                            : "Mark paid"}
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Delete ${member.name}`}
+                        title={`Delete ${member.name}`}
+                        disabled={
+                          updatingId === member.id || deletingId === member.id
+                        }
+                        onClick={() => {
+                          setFeedback("");
+                          setDeleteMember(member);
+                        }}
+                        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-red-50 text-red-600 transition-colors hover:bg-red-100 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 disabled:opacity-50"
+                      >
+                        <svg
+                          aria-hidden="true"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2.2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          className="h-5 w-5"
+                        >
+                          <path d="M4 7h16" />
+                          <path d="M10 11v6M14 11v6" />
+                          <path d="m6 7 1 13h10l1-13" />
+                          <path d="M9 7V4h6v3" />
+                        </svg>
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -370,6 +476,72 @@ export function MembersList({
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {deleteMember && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <section
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="delete-member-title"
+            aria-describedby="delete-member-description"
+            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"
+          >
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-red-50 text-red-600">
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="h-5 w-5"
+              >
+                <path d="M3 6h18" />
+                <path d="M8 6V4h8v2" />
+                <path d="m19 6-1 14H6L5 6" />
+                <path d="M10 11v5M14 11v5" />
+              </svg>
+            </div>
+            <h2
+              id="delete-member-title"
+              className="mt-4 text-xl font-semibold text-[#181D25]"
+            >
+              Delete {deleteMember.name}?
+            </h2>
+            <p
+              id="delete-member-description"
+              className="mt-2 text-sm leading-6 text-[#737B87]"
+            >
+              This permanently deletes the member and their payment history.
+              This action cannot be undone.
+            </p>
+            {feedback && hasError && (
+              <p role="alert" className="mt-4 text-sm text-red-600">
+                {feedback}
+              </p>
+            )}
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                type="button"
+                disabled={deletingId === deleteMember.id}
+                onClick={() => setDeleteMember(null)}
+                className="rounded-xl border border-[#E2E5E1] px-4 py-2.5 text-sm font-medium text-[#596371] disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deletingId === deleteMember.id}
+                onClick={confirmDelete}
+                className="rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+              >
+                {deletingId === deleteMember.id ? "Deleting..." : "Delete member"}
+              </button>
+            </div>
+          </section>
         </div>
       )}
     </section>

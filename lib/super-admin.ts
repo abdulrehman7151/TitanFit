@@ -111,6 +111,13 @@ export interface GymRow {
 
 const plainGym = (r: GymRow): GymRow => ({
   ...r,
+  gymName: r.gymName ?? "",
+  fullName: r.fullName ?? "",
+  email: r.email ?? "",
+  phone: r.phone ?? "",
+  status: r.status ?? "ACTIVE",
+  plan: r.plan ?? null,
+  subStatus: r.subStatus ?? null,
   members: num(r.members),
   createdAt: r.createdAt ? new Date(r.createdAt).toISOString() : r.createdAt,
   expiresAt: r.expiresAt ? new Date(r.expiresAt).toISOString() : null,
@@ -119,15 +126,43 @@ const plainGym = (r: GymRow): GymRow => ({
 // Gyms are owner accounts only; the admin account itself is not a gym.
 const OWNER_ONLY = `COALESCE(g.role, 'owner') <> 'admin'`;
 
+// Keep this query simple: no correlated subquery in a JOIN ON clause and no
+// correlated COUNT in the SELECT list — that shape errored on TiDB and crashed
+// /admin/gyms (and silently emptied the overview's recent-gyms list, which
+// guards listGyms). Member counts come from a derived-table join; the latest
+// subscription per gym is attached afterwards in attachSubscriptions().
 const GYM_SELECT = `
   SELECT g.id, g.gymName, g.fullName, g.email, g.phone, g.createdAt,
     COALESCE(s.status, 'ACTIVE') AS status,
-    (SELECT COUNT(*) FROM GymMember m WHERE m.gymOwnerId = g.id) AS members,
-    sub.plan AS plan, sub.expiresAt AS expiresAt, sub.status AS subStatus
+    COALESCE(mc.c, 0) AS members,
+    NULL AS plan, NULL AS expiresAt, NULL AS subStatus
   FROM GymSignup g
   LEFT JOIN GymPlatformStatus s ON s.gymId = g.id
-  LEFT JOIN GymSubscription sub ON sub.id = (
-    SELECT id FROM GymSubscription WHERE gymId = g.id ORDER BY expiresAt DESC LIMIT 1)`;
+  LEFT JOIN (SELECT gymOwnerId, COUNT(*) AS c FROM GymMember GROUP BY gymOwnerId) mc
+    ON mc.gymOwnerId = g.id`;
+
+/** Attach each gym's latest subscription (plan/expiry/status), if any.
+ *  Guarded: a subscription lookup failure must not crash the gyms list. */
+async function attachSubscriptions(rows: GymRow[]): Promise<GymRow[]> {
+  if (rows.length === 0) return rows;
+  try {
+    const ids = rows.map((r) => r.id);
+    const subs = await prisma.$queryRawUnsafe<{ gymId: string; plan: string; expiresAt: string; status: string }[]>(
+      `SELECT gymId, plan, expiresAt, status FROM GymSubscription
+       WHERE gymId IN (${ids.map(() => "?").join(",")}) ORDER BY expiresAt DESC`,
+      ...ids
+    );
+    const latest = new Map<string, { plan: string; expiresAt: string; status: string }>();
+    for (const sub of subs) if (!latest.has(sub.gymId)) latest.set(sub.gymId, sub);
+    return rows.map((r) => {
+      const sub = latest.get(r.id);
+      return sub ? { ...r, plan: sub.plan, expiresAt: sub.expiresAt, subStatus: sub.status } : r;
+    });
+  } catch (error) {
+    console.error("Admin attachSubscriptions failed:", error);
+    return rows;
+  }
+}
 
 export async function listGyms(opts: { q?: string; status?: string; sort?: string; page?: number; perPage?: number }) {
   await ensureAdminTables();
@@ -143,13 +178,16 @@ export async function listGyms(opts: { q?: string; status?: string; sort?: strin
     `SELECT COUNT(*) AS c FROM GymSignup g LEFT JOIN GymPlatformStatus s ON s.gymId = g.id ${whereSql}`, ...args);
   const rows = await prisma.$queryRawUnsafe<GymRow[]>(
     `${GYM_SELECT} ${whereSql} ORDER BY ${order} LIMIT ${perPage} OFFSET ${(page - 1) * perPage}`, ...args);
-  return { rows: rows.map(plainGym), total: num(totalRows[0]?.c), page, perPage };
+  const withSubs = await attachSubscriptions(rows);
+  return { rows: withSubs.map(plainGym), total: num(totalRows[0]?.c), page, perPage };
 }
 
 export async function getGym(id: string) {
   await ensureAdminTables();
   const rows = await prisma.$queryRawUnsafe<GymRow[]>(`${GYM_SELECT} WHERE g.id = ? AND ${OWNER_ONLY} LIMIT 1`, id);
-  return rows[0] ? plainGym(rows[0]) : null;
+  if (!rows[0]) return null;
+  const [withSub] = await attachSubscriptions(rows);
+  return plainGym(withSub);
 }
 
 export async function platformStats(rangeDays: number | null) {

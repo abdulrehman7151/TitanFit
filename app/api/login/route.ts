@@ -8,6 +8,16 @@ import {
   sessionDurationSeconds,
 } from "@/lib/session";
 import { isSuperAdminEmail } from "@/lib/super-admin";
+import {
+  clearRateLimit,
+  clientIp,
+  isRateLimited,
+  recordRateLimitEvent,
+} from "@/lib/rate-limit";
+
+// Brute-force speed bump: 10 failed logins per IP+email in 15 minutes.
+const LOGIN_FAIL_LIMIT = 10;
+const LOGIN_FAIL_WINDOW_MS = 15 * 60 * 1000;
 
 export async function POST(request: Request) {
   let body: unknown;
@@ -38,11 +48,21 @@ export async function POST(request: Request) {
     );
   }
 
+  const email = body.email.trim().toLowerCase();
+  const rateKey = `login:${clientIp(request)}:${email}`;
+
+  if (isRateLimited(rateKey, LOGIN_FAIL_LIMIT, LOGIN_FAIL_WINDOW_MS)) {
+    return NextResponse.json(
+      { message: "Too many failed attempts. Please wait 15 minutes and try again." },
+      { status: 429 }
+    );
+  }
+
   try {
     assertSessionSecret();
 
     const user = await prisma.gymSignup.findUnique({
-      where: { email: body.email.trim().toLowerCase() },
+      where: { email },
       select: { id: true, email: true, passwordHash: true },
     });
 
@@ -50,20 +70,23 @@ export async function POST(request: Request) {
       !user?.passwordHash ||
       !(await verifyPassword(body.password, user.passwordHash))
     ) {
+      recordRateLimitEvent(rateKey, LOGIN_FAIL_WINDOW_MS);
       return NextResponse.json(
         { message: "Invalid email or password." },
         { status: 401 }
       );
     }
 
+    clearRateLimit(rateKey);
+
     const token = await createSessionToken(user.id, user.email);
-    // SuperAdmins land on the platform panel; gym owners on their dashboard.
-    // A SuperAdmin-check failure must never block a valid gym login.
+    // Admins land on the platform panel; gym owners on their dashboard.
+    // An admin-check failure must never block a valid gym login.
     let redirectTo = "/dashboard";
     try {
       if (await isSuperAdminEmail(user.email)) redirectTo = "/admin";
     } catch (adminError) {
-      console.error("SuperAdmin check failed:", adminError);
+      console.error("Admin check failed:", adminError);
     }
     const response = NextResponse.json({
       message: "Signed in successfully.",

@@ -2,10 +2,20 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { sendMail } from "@/lib/mail";
 import { createResetToken, passwordFingerprint } from "@/lib/reset-token";
+import {
+  clientIp,
+  isRateLimited,
+  recordRateLimitEvent,
+} from "@/lib/rate-limit";
 
 const generic = {
   message: "If an account exists for that email, a reset link has been sent. It expires in 30 minutes.",
 };
+
+// Email-bombing speed bump: 5 reset requests per IP+email per hour.
+// The response stays generic either way, so nothing is revealed.
+const FORGOT_LIMIT = 5;
+const FORGOT_WINDOW_MS = 60 * 60 * 1000;
 
 export async function POST(request: Request) {
   let email = "";
@@ -16,6 +26,11 @@ export async function POST(request: Request) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return NextResponse.json(generic);
   }
+  const rateKey = `forgot:${clientIp(request)}:${email}`;
+  if (isRateLimited(rateKey, FORGOT_LIMIT, FORGOT_WINDOW_MS)) {
+    return NextResponse.json(generic);
+  }
+  recordRateLimitEvent(rateKey, FORGOT_WINDOW_MS);
   try {
     const user = await prisma.gymSignup.findUnique({
       where: { email },
